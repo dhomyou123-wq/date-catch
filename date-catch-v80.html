@@ -1,0 +1,1807 @@
+<title>كرة بيسبول</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@400;500;700&display=swap">
+<style>
+/* Layout: full-screen night pitch; score centered on top, menu = level chips over three buttons. Single deliberate night theme. */
+:root {
+  --sky: #0b1430;
+  --sky-low: #16274d;
+  --chalk: #f7f4ea;
+  --white: #ffffff;
+  --gold: #f0b52a;
+  --gold-hi: #ffe08a;
+  --gold-deep: #a8741a;
+  --panel: rgba(8, 14, 32, 0.72);
+  --muted: #b8c4dd;
+  --lose: #ff7b7b;
+  --display: "Lalezar", "Tajawal", system-ui, sans-serif;
+  --body: "Tajawal", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; overscroll-behavior: none; touch-action: none; }
+body {
+  background: var(--sky);
+  color: var(--chalk);
+  font-family: var(--body);
+  overflow: hidden;
+  -webkit-user-select: none; user-select: none;
+}
+.stage { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 400px; height: 780px; background: transparent; overflow: visible; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: none; }
+
+.hud {
+  position: absolute; inset: 0 0 auto 0; z-index: 4;
+  display: flex; align-items: center; justify-content: flex-end;
+  padding-block: 12px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  pointer-events: none;
+}
+.score {
+  position: absolute; left: 50%; top: 10px; transform: translateX(-50%);
+  font-family: var(--display); font-size: 3rem; line-height: 1; color: var(--white);
+  font-variant-numeric: tabular-nums; text-shadow: 0 3px 0 rgba(0,0,0,.35);
+}
+.tally { position: absolute; left: 50%; top: 72px; transform: translateX(-50%); display: flex; align-items: center; gap: 18px; direction: ltr; }
+.trow { display: flex; align-items: center; gap: 10px; }
+.trow span { font-family: var(--display); font-size: 3rem; line-height: 1; color: var(--white); font-variant-numeric: tabular-nums; text-shadow: 0 3px 0 rgba(0,0,0,.35); }
+.trow.gold span { color: var(--gold-hi); }
+.tic { width: 34px; height: 34px; flex: none; }
+.topbar { position: absolute; left: 0; right: 32px; top: 0; height: 60px; z-index: 2; direction: ltr; display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding: 0 12px; pointer-events: auto; overflow: hidden; background: rgba(10, 30, 80, 0.7); border-bottom: 2px solid #f0b52a; }
+.tb-scene { display: none; }
+.topbar > :not(.tb-scene) { position: relative; z-index: 1; }
+#cardBall { position: static; inset: auto; display: block; width: 40px; height: 40px; flex: none; }
+.set-wrap.xp-wrap { align-items: center; gap: 12px; width: min(300px, 86vw); padding: 20px 18px 18px; background: #0b1430; }
+.set-wrap .xp-ball { position: relative; inset: auto; top: auto; left: auto; transform: none; width: 96px; height: 96px; display: block; }
+.xp-name { direction: rtl; width: 100%; height: 36px; background: transparent; border: 0; border-bottom: 1px solid rgba(255,255,255,.3); color: #fff; font-family: var(--display); font-size: 1.3rem; text-align: center; }
+.xp-lvl { color: #fff; font-family: var(--display); font-size: 1.1rem; }
+.xp-bar { position: relative; width: 100%; height: 34px; border-radius: 17px; background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.35); overflow: hidden; }
+.xp-fill { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background: linear-gradient(180deg, var(--gold-hi), var(--gold)); transition: width .3s; }
+.xp-txt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; direction: ltr; padding: 0 14px; color: #fff; font-family: var(--display); font-size: 1rem; }
+.xp-close { height: 40px; min-width: 120px; border-radius: 20px; border: 0; background: var(--gold); color: #0c1f4d; font-family: var(--display); font-size: 1rem; }
+#lvlTag { cursor: pointer; }
+.pwrap { display: flex; flex-direction: column; align-items: stretch; gap: 2px; flex: 0 0 80px; min-width: 0; margin-inline-start: -5px; }
+.lvl-tag { color: #fff; font-family: var(--display); font-size: .8rem; line-height: 1; direction: rtl; white-space: nowrap; text-align: center; margin-top: -6px; }
+.pname { direction: rtl; flex: 0 1 auto; width: 100%; min-width: 0; height: 32px; border-radius: 12px; border: 0; background: transparent; color: var(--white); font-family: var(--display); font-size: 1.1rem; padding: 0; text-align: center; -webkit-user-select: text; user-select: text; }
+.tb-btn { width: 40px; height: 40px; flex: none; border-radius: 50%; border: 0; cursor: pointer; background: linear-gradient(180deg, var(--gold-hi), var(--gold)); box-shadow: 0 3px 0 var(--gold-deep); display: grid; place-items: center; }
+.tb-btn svg { width: 22px; height: 22px; }
+#pauseBtn { position: absolute; top: 72px; left: 16px; }
+.tb-btn svg { display: block; }
+#topStoreBtn { display: none; }
+#topPlaceBtn { margin-inline-start: auto; }
+#icoMoon { display: none; }
+.day #icoMoon { display: block; }
+.day #icoSun { display: none; }
+.day .topbar { background: rgba(63, 148, 217, 0.7); border-bottom-color: #ffffff; }
+.set-card { background: rgba(10, 22, 48, .92); border: 1px solid rgba(255,255,255,.08); border-radius: 22px; padding: 18px 16px 16px; width: min(92vw, 360px); box-shadow: 0 12px 30px rgba(0,0,0,.35); }
+.set-cells { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid rgba(255,255,255,.7); border-radius: 16px; overflow: hidden; }
+.set-cell { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 18px 8px 16px; }
+.set-cell + .set-cell { border-inline-start: 2px solid rgba(255,255,255,.7); }
+.set-ico { width: 60px; height: 60px; display: grid; place-items: center; }
+.set-ico svg { width: 46px; height: 46px; }
+.pill { position: relative; width: 116px; height: 40px; border-radius: 20px; border: 0; padding: 0; cursor: pointer; background: #4cc35a; color: #fff; font-family: var(--display); font-size: 1rem; box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+.pill .lbl { display: block; text-align: center; line-height: 40px; padding-inline: 34px; }
+.pill::after { content: ""; position: absolute; top: 5px; left: 6px; width: 30px; height: 30px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.pill.off { background: #e5383b; }
+.pill.off::after { left: auto; right: 6px; }
+.set-actions { display: flex; justify-content: center; gap: 22px; margin-top: 16px; }
+.set-actions .round { width: 62px; height: 62px; }
+.set-wrap { display: flex; flex-direction: column; align-items: center; gap: 22px; background: var(--panel); border: 1px solid rgba(255,255,255,.12); border-radius: 20px; padding: 18px 16px 20px; }
+.set-box { display: grid; grid-template-columns: 1fr 1fr; width: min(330px, 88vw); background: transparent; border: 2px solid rgba(255,255,255,.35); border-radius: 16px; padding: 8px 0 2px; }
+.set-cell { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 6px 10px 14px; }
+.cell-lbl { color: #fff; font-family: var(--display); font-size: 1rem; }
+.set-cell + .set-cell { border-inline-start: 1px solid rgba(255,255,255,.12); }
+.set-cell > svg { width: 64px; height: 64px; display: block; margin-top: -4px; }
+.pill { min-width: 124px; height: 44px; white-space: nowrap; border-radius: 22px; border: 0; padding: 0 16px 0 44px; cursor: pointer; background: #4cc35a; box-shadow: inset 0 -3px 0 rgba(0,0,0,.2); color: #fff; font-family: var(--display); font-size: 1.05rem; }
+.pill.off { background: #e5383b; }
+.set-bottom { display: flex; justify-content: center; gap: 22px; }
+.reset-wrap { width: min(300px, 86vw); }
+.reset-msg { margin: 0; color: #fff; font-size: 1.1rem; text-align: center; line-height: 1.6; }
+.reset-btns { display: flex; gap: 12px; width: 100%; }
+.reset-btns button { flex: 1; padding: 12px 0; border: 0; border-radius: 14px; color: #fff; font: inherit; font-size: 1.05rem; cursor: pointer; }
+.reset-ok { background: #2fb35a; }
+.reset-no { background: #e5383b; }
+.sq-btn { position: relative; width: 62px; height: 62px; border-radius: 16px; border: 0; padding: 0; cursor: pointer; background: linear-gradient(180deg, var(--gold-hi), var(--gold)); box-shadow: 0 4px 0 var(--gold-deep); }
+.sq-btn svg { position: absolute; inset: 0; margin: auto; width: 34px; height: 34px; display: block; }
+.vol-row { display: grid; grid-template-columns: 44px 1fr; gap: 6px 12px; align-items: center; text-align: start; }
+.vol-btn { width: 44px; height: 44px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; background: linear-gradient(180deg, var(--gold-hi), var(--gold)); box-shadow: 0 3px 0 var(--gold-deep); display: grid; place-items: center; }
+.vol-btn.static { cursor: default; }
+.vol-btn svg { width: 24px; height: 24px; display: block; }
+.vol-btn .off { display: none; }
+.vol-btn.off .off { display: block; }
+.vol-btn.off .on { display: none; }
+.vol-info { display: flex; justify-content: space-between; color: var(--white); font-family: var(--display); font-size: 1.05rem; }
+.pct { color: var(--gold-hi); }
+.vol-row input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: #f0b52a; }
+.icon-btn {
+  pointer-events: auto; width: 48px; height: 48px; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.18); background: var(--panel); color: var(--chalk);
+  font-size: 1rem; cursor: pointer; display: grid; place-items: center;
+}
+
+/* menu */
+.overlay {
+  box-sizing: border-box; position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: none;
+}
+.menu-col { display: flex; flex-direction: column; align-items: center; gap: 22px; margin-top: 60px; }
+.result { order: 0; text-align: center; display: grid; gap: 4px; }
+.result .num { font-family: var(--display); font-size: 4.4rem; line-height: 1; color: var(--gold-hi); font-variant-numeric: tabular-nums; text-shadow: 0 4px 0 rgba(0,0,0,.35); }
+.result .lost { font-family: var(--display); font-size: 2.2rem; line-height: 1.1; color: var(--white); }
+.result .record { color: var(--gold-hi); font-weight: 700; font-size: .95rem; }
+button, input { -webkit-tap-highlight-color: transparent; }
+button:focus:not(:focus-visible), input:focus:not(:focus-visible) { outline: none; }
+.levels { position: relative; left: 12px; order: 1; direction: ltr; display: grid; gap: 14px; padding: 10px 16px 18px; border-radius: 22px; background: rgba(8,14,32,.5); border: 1px solid rgba(255,255,255,.1); margin-top: -40px; }
+.faces { display: flex; justify-content: space-between; gap: 6px; }
+.menu-col.over .levels, .menu-col.over .round, .menu-col.over .mini { display: none; }
+.menu-col:not(.over) #homeBtn { display: none; }
+.faces button {
+  border: 0; background: transparent; padding: 4px 8px; cursor: pointer; min-width: 66px;
+  display: grid; justify-items: center; gap: 6px; color: var(--muted);
+  font-family: var(--display); font-size: 1.15rem; line-height: 1;
+}
+.faces button svg { width: 40px; height: 40px; opacity: .5; transition: transform .15s, opacity .15s; }
+.faces button[aria-checked="true"] { color: var(--white); }
+.faces button[aria-checked="true"] svg { opacity: 1; transform: scale(1.15); }
+#diff { -webkit-appearance: none; appearance: none; width: 100%; height: 30px; margin: 0; border-radius: 7px; background: var(--track, #ffcc33); cursor: pointer; }
+#diff::-webkit-slider-runnable-track { height: 30px; background: transparent; border: 0; }
+#diff::-moz-range-track { height: 30px; background: transparent; border: 0; }
+#diff::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 30px; height: 30px; border: 0; border-radius: 50%; transform: rotate(var(--rot, 0deg)); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Ccircle cx='15' cy='15' r='14.5' fill='white'/%3E%3Cpath d='M7 4.5c4.5 3.5 4.5 17.5 0 21M23 4.5c-4.5 3.5-4.5 17.5 0 21' fill='none' stroke='%23d8333a' stroke-width='1.8' stroke-dasharray='2.2 1.6'/%3E%3C/svg%3E") center/100% no-repeat; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+#diff::-moz-range-thumb { width: 30px; height: 30px; border: 0; border-radius: 50%; transform: rotate(var(--rot, 0deg)); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Ccircle cx='15' cy='15' r='14.5' fill='white'/%3E%3Cpath d='M7 4.5c4.5 3.5 4.5 17.5 0 21M23 4.5c-4.5 3.5-4.5 17.5 0 21' fill='none' stroke='%23d8333a' stroke-width='1.8' stroke-dasharray='2.2 1.6'/%3E%3C/svg%3E") center/100% no-repeat; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+#diff:focus-visible { outline: 3px solid var(--white); outline-offset: 3px; }
+.close-home { justify-self: center; }
+.close-home svg { pointer-events: none; }
+.menu-row { order: 2; display: flex; align-items: center; gap: 12px; }
+.play {
+  width: 124px; height: 88px; border: 0; border-radius: 26px; cursor: pointer;
+  background: linear-gradient(180deg, var(--gold-hi), var(--gold));
+  box-shadow: 0 6px 0 var(--gold-deep), 0 14px 30px rgba(0,0,0,.4);
+  display: grid; place-items: center;
+}
+.play:active { transform: translateY(3px); box-shadow: 0 3px 0 var(--gold-deep), 0 8px 20px rgba(0,0,0,.4); }
+.play svg { width: 44px; height: 44px; }
+.round {
+  width: 62px; height: 62px; border-radius: 50%; border: 0; cursor: pointer;
+  background: var(--white); box-shadow: 0 4px 0 #c9cfda, 0 10px 22px rgba(0,0,0,.35);
+  display: grid; place-items: center;
+  font-family: var(--display); font-size: 2.3rem; line-height: 1; color: var(--gold); padding-top: 4px;
+}
+.round:active { transform: translateY(2px); box-shadow: 0 2px 0 #c9cfda; }
+.round svg { width: 34px; height: 34px; margin-top: -4px; }
+.mini {
+  width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
+  background: linear-gradient(180deg, var(--gold-hi), var(--gold));
+  box-shadow: 0 4px 0 var(--gold-deep), 0 8px 16px rgba(0,0,0,.35);
+  display: grid; place-items: center;
+}
+.mini:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--gold-deep); }
+.mini svg { width: 22px; height: 22px; }
+.mini { padding: 0; }
+.mini canvas { position: static; inset: auto; display: block; margin: 0; width: 100% !important; height: 100% !important; }
+.play:focus-visible, .round:focus-visible, .mini:focus-visible, .icon-btn:focus-visible, .close:focus-visible, .levels button:focus-visible, .item:focus-visible, .tab:focus-visible, .x-close:focus-visible { outline: 3px solid var(--white); outline-offset: 4px; }
+
+/* pause */
+.pause-col { display: grid; justify-items: center; gap: 24px; }
+.rest { font-family: var(--display); font-size: 4rem; line-height: 1.1; text-shadow: 0 4px 0 rgba(0,0,0,.35); }
+.rest .g { color: var(--gold); }
+.rest .w { color: var(--white); }
+
+/* small sheets */
+.sheet {
+  width: min(100%, 340px); background: var(--panel);
+  border: 1px solid rgba(255,255,255,.12); border-radius: 20px;
+  padding: 22px 20px 18px; display: grid; gap: 14px; text-align: center;
+  box-shadow: 0 24px 70px rgba(0,0,0,.5); position: relative;
+}
+.sheet h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.8rem; color: var(--white); }
+.rules { display: grid; gap: 10px; text-align: start; }
+.rules div { display: flex; align-items: center; gap: 10px; font-size: 1rem; color: var(--muted); line-height: 1.5; }
+.rules b { color: var(--white); }
+.ico { width: 22px; height: 22px; flex: none; }
+.ico.sm { align-self: center; }
+.ico.lg { width: 27px; height: 27px; margin-inline: -2.5px; }
+.bests { display: grid; gap: 6px; }
+.bests div { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; border-radius: 12px; background: rgba(255,255,255,.05); }
+.bests span { color: var(--muted); font-size: 1.05rem; }
+.bests b { font-family: var(--display); font-weight: 400; font-size: 1.8rem; line-height: 1; color: var(--gold); font-variant-numeric: tabular-nums; }
+.close {
+  justify-self: center; border: 0; border-radius: 12px; padding: 8px 26px 6px; cursor: pointer;
+  background: var(--white); color: #1a2440; font-family: var(--display); font-size: 1.2rem;
+}
+
+/* store */
+.sheet.store { width: min(100%, 360px); background: #141c33; border-color: transparent; box-shadow: none; }
+.x-close {
+  position: absolute; top: 12px; inset-inline-end: 12px; width: 34px; height: 34px; border-radius: 50%;
+  border: 0; background: rgba(255,255,255,.12); color: var(--chalk); cursor: pointer;
+  font-family: var(--display); font-size: 1.1rem; line-height: 1; display: grid; place-items: center;
+}
+.coins { font-family: var(--display); font-size: 1.05rem; color: var(--gold-hi); }
+#rewList { display: grid; gap: 10px; width: min(330px, 86vw); max-height: 60vh; overflow-y: auto; padding: 2px; align-self: center; margin-inline: auto; }
+.rew-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: rgba(255,255,255,.06); }
+.rew-name { color: var(--white); font-family: var(--display); font-size: 1rem; line-height: 1.4; }
+.rew-coins { color: var(--gold-hi); font-size: .95rem; }
+.rew-btn { height: 38px; border: 0; border-radius: 12px; font-family: var(--display); font-size: 1rem; color: #fff; background: #2fb35a; cursor: pointer; }
+.rew-btn:disabled { background: #3a4560; color: #8a93ad; cursor: default; }
+.store-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-height: 330px; overflow-y: auto; padding: 2px; }
+.item {
+  border: 2px solid rgba(255,255,255,.12); background: rgba(255,255,255,.05); border-radius: 14px;
+  padding: 6px 4px 8px; cursor: pointer; display: grid; justify-items: center; gap: 3px;
+  color: var(--muted); font-family: var(--body); font-size: .9rem;
+}
+.item canvas { display: block; position: static; inset: auto; }
+.item.locked { opacity: .5; }
+.item[aria-checked="true"] { border-color: var(--gold); color: var(--white); background: rgba(240,181,42,.12); }
+.item .pr { font-family: var(--display); font-size: .95rem; line-height: 1; color: var(--gold-hi); display: flex; align-items: center; gap: 4px; }
+.item .pr::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--gold); }
+.item.own .pr { color: var(--muted); }
+.item.own .pr::before { display: none; }
+.store-tabs { display: flex; order: -1; justify-content: center; gap: 18px; margin-top: 0; }
+.tab {
+  border: 0; background: transparent; cursor: pointer; display: grid; justify-items: center; gap: 6px;
+  color: var(--muted); font-family: var(--display); font-size: 1rem; line-height: 1;
+}
+.tab-ico {
+  width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
+  background: linear-gradient(180deg, var(--gold-hi), var(--gold)); color: var(--white);
+  box-shadow: 0 4px 0 var(--gold-deep), 0 8px 16px rgba(0,0,0,.3);
+}
+.tab-ico svg { width: 28px; height: 28px; }
+.tab[aria-checked="true"] { color: var(--white); }
+.tab[aria-checked="true"] .tab-ico { box-shadow: 0 0 0 3px var(--white), 0 4px 0 var(--gold-deep), 0 8px 16px rgba(0,0,0,.3); }
+
+#rotate {
+  position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; align-content: center; gap: 18px;
+  background: rgba(11, 20, 48, 0.75); color: var(--chalk); text-align: center; padding: 24px;
+}
+#rotate svg { width: 84px; height: 84px; animation: tilt 3s ease-in-out 0s infinite; }
+#rotate p { margin: 0; font-family: var(--display); font-size: 1.6rem; line-height: 1.4; }
+#rotate p + p { font-family: var(--body); font-size: 1.1rem; color: var(--muted); }
+@keyframes tilt { 0%, 20% { transform: rotate(-90deg); } 45%, 65% { transform: rotate(0deg); } 90%, 100% { transform: rotate(-90deg); } }
+@media (prefers-reduced-motion: reduce) { #rotate svg { animation: none; } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#fff"/><path d="M5 4.5c3 2.5 3 12.5 0 15M19 4.5c-3 2.5-3 12.5 0 15" fill="none" stroke="#d8333a" stroke-width="1.4"/></symbol>
+    <symbol id="goldball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#f0b52a"/><path d="M5 4.5c3 2.5 3 12.5 0 15M19 4.5c-3 2.5-3 12.5 0 15" fill="none" stroke="#d8333a" stroke-width="1.4"/></symbol>
+  </defs>
+</svg>
+
+<div class="stage" dir="rtl">
+  <canvas id="game" aria-label="ساحة اللعب"></canvas>
+
+  <div class="hud">
+    <div class="topbar" id="topbar">
+      <svg class="tb-scene" viewBox="0 0 400 60" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <rect x="0" y="36" width="400" height="24" fill="#2f8a3e"/>
+        <rect x="-10" y="18" width="70" height="30" fill="#2b3557"/>
+        <rect x="62" y="6" width="80" height="42" fill="#30395e"/>
+        <rect x="150" y="20" width="62" height="30" fill="#263050"/>
+        <rect x="214" y="10" width="46" height="36" fill="#353e62"/>
+        <rect x="262" y="16" width="70" height="30" fill="#2b3557"/>
+        <rect x="338" y="6" width="80" height="42" fill="#30395e"/>
+        <path d="M168 36V26h26v10" fill="none" stroke="#ffffff" stroke-width="2"/>
+        <path d="M172 26v10M177 26v10M182 26v10M187 26v10M192 26v10" stroke="#ffffff" stroke-width=".7" opacity=".7"/>
+        <rect x="70" y="18" width="7" height="7" fill="#ffd877"/><rect x="84" y="18" width="7" height="7" fill="#ffd877"/><rect x="100" y="28" width="7" height="7" fill="#ffd877"/>
+        <rect x="222" y="22" width="7" height="7" fill="#ffd877"/><rect x="346" y="16" width="7" height="7" fill="#ffd877"/><rect x="360" y="16" width="7" height="7" fill="#ffd877"/>
+      </svg>
+      <canvas id="cardBall" aria-hidden="true"></canvas>
+      <div class="pwrap">
+        <input class="pname" id="pname" maxlength="12" placeholder="الاسم" aria-label="اسمك" readonly>
+        <span class="lvl-tag" id="lvlTag">المستوى ١</span>
+      </div>
+      <button class="tb-btn" id="topStoreBtn" aria-label="المتجر"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18l-2.2 10.2a1 1 0 0 1-1 .8H6.2a1 1 0 0 1-1-.8z" fill="#1a2440"/><path d="M8 9l4-5 4 5" fill="none" stroke="#1a2440" stroke-width="2" stroke-linejoin="round"/></svg></button>
+      <button class="tb-btn" id="topPlaceBtn" aria-label="الأماكن"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3" fill="#ffffff"/><rect x="2" y="9" width="8" height="10" fill="#1a2440"/><rect x="11" y="6" width="7" height="13" fill="#1a2440"/><rect x="0" y="19" width="24" height="3" fill="#1a2440"/></svg></button>
+      <button class="tb-btn" id="rewBtn" aria-label="المكافآت"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.8-4.5 4.2 1.2 6L12 16.8 6.6 19.6l1.2-6-4.5-4.2 6.1-.8z" fill="#1a2440"/></svg></button>
+      <button class="tb-btn" id="gearBtn" aria-label="الإعدادات"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#0c1f4d" fill-rule="evenodd" d="M10.2 1.5h3.6l.6 3.1 1.9.8 2.6-1.8 2.5 2.5-1.8 2.6.8 1.9 3.1.6v3.6l-3.1.6-.8 1.9 1.8 2.6-2.5 2.5-2.6-1.8-1.9.8-.6 3.1h-3.6l-.6-3.1-1.9-.8-2.6 1.8-2.5-2.5 1.8-2.6-.8-1.9-3.1-.6v-3.6l3.1-.6.8-1.9-1.8-2.6 2.5-2.5 2.6 1.8 1.9-.8zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></svg></button>
+      <button class="tb-btn" id="settingsBtn" aria-label="ليل ونهار"><svg id="icoSun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="#1a2440"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1l2.1-2.1M17 7l2.1-2.1" stroke="#1a2440" stroke-width="2" stroke-linecap="round"/></svg><svg id="icoMoon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="#1a2440"/></svg></button>
+    </div>
+    <div class="tally" id="score" aria-live="polite" hidden>
+      <div class="trow"><span id="scoreNum">٠</span><svg class="tic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ball"/></svg></div>
+      <div class="trow gold"><span id="coinNum">٠</span><svg class="tic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f0b52a" stroke="#ffe08a" stroke-width="2"/><circle cx="12" cy="12" r="6" fill="none" stroke="#a8741a" stroke-width="1.5"/></svg></div>
+    </div>
+    <button class="icon-btn" id="pauseBtn" aria-label="إيقاف مؤقت" hidden>❚❚</button>
+  </div>
+
+  <div class="overlay" id="menu">
+    <div class="menu-col" id="menuCol">
+      <div class="result" id="result" hidden>
+        <div class="num" id="lastScore">٠</div>
+        <div class="lost">خسرت</div>
+        <div class="record" id="recordNote" hidden>رقم قياسي جديد!</div>
+      </div>
+      <div class="levels">
+        <div class="faces" role="radiogroup" aria-label="مستوى الصعوبة">
+        <button role="radio" data-level="pro" aria-checked="false">
+          <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 15L0 0l14 7z" fill="#8a3ffc" stroke="#2b0b4f" stroke-width="1.6" stroke-linejoin="round"/><path d="M32 15l8-15-14 7z" fill="#8a3ffc" stroke="#2b0b4f" stroke-width="1.6" stroke-linejoin="round"/><circle cx="20" cy="21" r="18" fill="#8a3ffc"/><path d="M11 15l7 3M29 15l-7 3" stroke="#2b0b4f" stroke-width="2.6" stroke-linecap="round"/><circle cx="14.5" cy="21" r="2.3" fill="#2b0b4f"/><circle cx="25.5" cy="21" r="2.3" fill="#2b0b4f"/><path d="M13 30c3-3.5 11-3.5 14 0" fill="none" stroke="#2b0b4f" stroke-width="2.6" stroke-linecap="round"/></svg>
+          محترف</button>
+        <button role="radio" data-level="hard" aria-checked="false">
+          <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#e5383b"/><path d="M10 13l8 4M30 13l-8 4" stroke="#5a0b0d" stroke-width="2.6" stroke-linecap="round"/><circle cx="14.5" cy="19" r="2.3" fill="#5a0b0d"/><circle cx="25.5" cy="19" r="2.3" fill="#5a0b0d"/><path d="M13 30c3-4.5 11-4.5 14 0" fill="none" stroke="#5a0b0d" stroke-width="2.6" stroke-linecap="round"/></svg>
+          صعب</button>
+        <button role="radio" data-level="medium" aria-checked="true">
+          <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#ffcc33"/><circle cx="14.5" cy="17" r="2.3" fill="#5a3d00"/><circle cx="25.5" cy="17" r="2.3" fill="#5a3d00"/><path d="M13.5 27h13" stroke="#5a3d00" stroke-width="2.6" stroke-linecap="round"/></svg>
+          متوسط</button>
+        <button role="radio" data-level="easy" aria-checked="false">
+          <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#4cc35a"/><circle cx="14.5" cy="16.5" r="2.3" fill="#0f4a17"/><circle cx="25.5" cy="16.5" r="2.3" fill="#0f4a17"/><path d="M12 23.5c3 5.5 13 5.5 16 0" fill="none" stroke="#0f4a17" stroke-width="2.6" stroke-linecap="round"/></svg>
+          سهل</button>
+        </div>
+        <input type="range" id="diff" min="0" max="100" step="1" value="50" aria-label="الصعوبة: يسار صعب ويمين سهل">
+      </div>
+      <div class="menu-row">
+        <button class="mini" id="storeBasketBtn" aria-label="متجر السلات"><svg viewBox="-62 -29 124 66" style="display:block;margin:auto;width:28px;height:15px" aria-hidden="true"><defs><linearGradient id="mbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dde3ec"/></linearGradient></defs><path d="M-56 -20H56L46 30Q0 38 -46 30Z" fill="url(#mbg)"/><rect x="-48" y="2" width="96" height="4" fill="#f0b52a"/><rect x="-60" y="-27" width="120" height="12" rx="6" fill="#f7f9fc"/></svg></button>
+        <button class="round" id="helpBtn" aria-label="طريقة اللعب">?</button>
+        <button class="play" id="homeBtn" aria-label="الصفحة الرئيسية">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2L21.5 11.4H19V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8.6H2.5zM10 21v-5.5h4V21z" fill="#fff" fill-rule="evenodd" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="play" id="startBtn" aria-label="ابدأ">
+          <svg id="playIcon" viewBox="0 0 24 24" aria-hidden="true" style="margin-inline-end:-4px"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" fill="#fff"/></svg>
+          <svg id="replayIcon" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M12 4.5a7.5 7.5 0 1 1-7.1 5.1" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M12 1v7l4.5-3.5z" fill="#fff"/></svg>
+        </button>
+        <button class="round" id="bestBtn" aria-label="أفضل نتيجة">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M9 4h14v7a7 7 0 0 1-14 0V4z" fill="#f0b52a"/>
+            <path d="M9 7H5.5a3.5 3.5 0 0 0 3.8 5.6M23 7h3.5a3.5 3.5 0 0 1-3.8 5.6" fill="none" stroke="#f0b52a" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M14 17.5h4l1 5h-6z" fill="#f0b52a"/>
+            <rect x="9.5" y="22.5" width="13" height="4.5" rx="1.5" fill="#f0b52a"/>
+            <circle cx="16" cy="9.5" r="3.4" fill="#fff"/>
+            <path d="M13.9 7.4c.9.8.9 3.4 0 4.2M18.1 7.4c-.9.8-.9 3.4 0 4.2" fill="none" stroke="#d8333a" stroke-width=".8"/>
+          </svg>
+        </button>
+        <button class="mini" id="storeBallBtn" aria-label="متجر الكورات"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#fff"/><path d="M5 4.5c3 2.5 3 12.5 0 15M19 4.5c-3 2.5-3 12.5 0 15" fill="none" stroke="#d8333a" stroke-width="1.4"/></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="helpSheet" hidden>
+    <div class="sheet" role="dialog" aria-label="طريقة اللعب">
+      <h2>طريقة اللعب</h2>
+      <div class="rules">
+        <div><svg class="ico"><use href="#ball"/></svg><span>التقط الكرة البيضاء بالعلبة: <b>+١</b></span></div>
+        <div><svg class="ico"><use href="#goldball"/></svg><span>الكرة الذهبية: <b>+٣</b></span></div>
+        <div><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#ff6b6b" stroke-width="3" stroke-linecap="round"/></svg><span>إذا طاحت كرة على الأرض <b>تخسر</b></span></div>
+        <div><svg class="ico lg" viewBox="0 0 24 24"><path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>اسحب بإصبعك أو الفأرة، أو استخدم الأسهم</span></div>
+        <div><svg class="ico sm" viewBox="0 0 24 24"><path d="M5 19V13M12 19V8M19 19V4" fill="none" stroke="#f0b52a" stroke-width="3" stroke-linecap="round"/></svg><span>كل ما زادت الصعوبة: الكرات <b>أسرع</b> والعلبة <b>أصغر</b></span></div>
+      </div>
+      <button class="round close-home" data-close aria-label="رجوع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2L21.5 11.4H19V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8.6H2.5zM10 21v-5.5h4V21z" fill="#f0b52a" fill-rule="evenodd" stroke="#f0b52a" stroke-width="1.2" stroke-linejoin="round"/></svg></button>
+    </div>
+  </div>
+
+  <div class="overlay" id="bestSheet" hidden>
+    <div class="sheet" role="dialog" aria-label="أفضل نتيجة">
+      <h2>أعلى نتيجة جبتها</h2>
+      <div class="bests">
+        <div><span>سهل</span><b id="best-easy">٠</b></div>
+        <div><span>متوسط</span><b id="best-medium">٠</b></div>
+        <div><span>صعب</span><b id="best-hard">٠</b></div>
+        <div><span>محترف</span><b id="best-pro">٠</b></div>
+      </div>
+      <button class="round close-home" data-close aria-label="رجوع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2L21.5 11.4H19V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8.6H2.5zM10 21v-5.5h4V21z" fill="#f0b52a" fill-rule="evenodd" stroke="#f0b52a" stroke-width="1.2" stroke-linejoin="round"/></svg></button>
+    </div>
+  </div>
+
+  <div class="overlay" id="xpSheet" hidden>
+  <div class="set-wrap xp-wrap" role="dialog" aria-label="بطاقة اللاعب">
+    <canvas class="xp-ball" id="xpBall" aria-hidden="true"></canvas>
+    <input class="xp-name" id="xpName" maxlength="12" placeholder="الاسم" aria-label="اسمك">
+    <span class="xp-lvl" id="xpLvl"></span>
+    <div class="xp-bar"><div class="xp-fill" id="xpFill"></div><span class="xp-txt"><span id="xpCur"></span><span id="xpCap"></span></span></div>
+    <button class="xp-close" id="xpClose">إغلاق</button>
+  </div>
+</div>
+<div class="overlay" id="settingsSheet" hidden>
+    <div class="set-wrap" role="group" aria-label="الإعدادات">
+      <div class="set-box">
+        <div class="set-cell">
+          <svg viewBox="-2 -1 28 26" aria-hidden="true"><g transform="rotate(30 12 12)"><rect x="7.5" y="3" width="9" height="18" rx="2" fill="none" stroke="#f0b52a" stroke-width="2"/></g><path d="M-0.3 9.79A12.5 12.5 0 0 1 3.88 2.5M2.04 11.1A10 10 0 0 1 6.27 3.8M22 12A10 10 0 0 1 17 20.66M24.42 13.39A12.5 12.5 0 0 1 19.4 22.04" fill="none" stroke="#f0b52a" stroke-width="2" stroke-linecap="round"/></svg>
+          <span class="cell-lbl">الاهتزاز</span>
+          <button class="pill" id="vibBtn"><span class="lbl">مشغل</span></button>
+        </div>
+        <div class="set-cell">
+          <svg viewBox="-2 -1 28 26" aria-hidden="true"><rect x="7.5" y="3" width="9" height="18" rx="2" fill="none" stroke="#f0b52a" stroke-width="2"/></svg>
+          <span class="cell-lbl">الصوت</span>
+          <button class="pill" id="sndBtn"><span class="lbl">مشغل</span></button>
+        </div>
+      </div>
+      <div class="set-bottom">
+        <button class="sq-btn" id="listBtn" aria-label="ضبط الصوت"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#ffffff"/><path d="M16 8.5a5 5 0 0 1 0 7M18.8 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/></svg></button>
+        <button class="sq-btn" id="resetBtn" aria-label="إعادة اللعبة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.2 12a6.8 6.8 0 1 0 2.2-5" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/><path d="M4.6 3.8v4.6h4.6" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="sq-btn" id="homeSetBtn" aria-label="البيت"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 3.2L21.5 11.4H19V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8.6H2.5zM10 21v-5.5h4V21z" fill="#ffffff" stroke="#ffffff" stroke-width="1" stroke-linejoin="round"/></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="resetSheet" hidden>
+    <div class="set-wrap reset-wrap" role="dialog" aria-label="تأكيد إعادة اللعبة">
+      <p class="reset-msg">هل أنت متأكد إنك تعيد اللعبة من جديد؟</p>
+      <div class="reset-btns">
+        <button class="reset-no" id="resetNo">إلغاء</button>
+        <button class="reset-ok" id="resetOk">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="rewardSheet" hidden>
+    <div class="sheet store" role="dialog" aria-label="المكافآت">
+      <button class="x-close" data-close aria-label="رجوع"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+      <h2>المكافآت</h2>
+      <div class="coins" id="rewCoins"></div>
+      <div id="rewList"></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="soundSheet" hidden>
+    <div class="sheet" role="dialog" aria-label="الإعدادات">
+      <h2>الإعدادات</h2>
+      <div class="vol-row">
+        <button class="vol-btn" id="sfxToggle" aria-label="تشغيل وإيقاف الصوت"><svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/><path d="M16 8.5a5 5 0 0 1 0 7M18.8 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg><svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/><path d="M16 9l5 6M21 9l-5 6" stroke="#ff7b7b" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+        <div class="vol-info"><span>الصوت</span><span class="pct" id="sfxPct">100%</span></div>
+        <input type="range" id="sfxRange" min="0" max="100" step="1" value="100" aria-label="صوت المؤثرات">
+      </div>
+      <div class="vol-row">
+        <div class="vol-btn static" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="6" cy="18" r="3" fill="#fff"/><circle cx="17" cy="16" r="3" fill="#fff"/></svg></div>
+        <div class="vol-info"><span>الموسيقى</span><span class="pct" id="musPct">60%</span></div>
+        <input type="range" id="musRange" min="0" max="100" step="1" value="60" aria-label="صوت الموسيقى">
+      </div>
+      <button class="round close-home" data-close aria-label="رجوع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2L21.5 11.4H19V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8.6H2.5zM10 21v-5.5h4V21z" fill="#f0b52a" fill-rule="evenodd" stroke="#f0b52a" stroke-width="1.2" stroke-linejoin="round"/></svg></button>
+    </div>
+  </div>
+
+  <div class="overlay" id="storeSheet" hidden>
+    <div class="sheet store" role="dialog" aria-label="المتجر">
+      <button class="x-close" data-close aria-label="رجوع"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+      <h2>المتجر</h2>
+      <div class="coins" id="coins"></div>
+      <div class="store-grid" id="storeGrid"></div>
+      <div class="store-tabs" role="radiogroup" aria-label="نوع المعروض">
+        <button class="tab" role="radio" data-tab="ball" aria-checked="true">
+          <span class="tab-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M5 4.5c3 2.5 3 12.5 0 15M19 4.5c-3 2.5-3 12.5 0 15" fill="none" stroke="#d8333a" stroke-width="1.4"/></svg></span>
+          <span>شكل كورات</span>
+        </button>
+        <button class="tab" role="radio" data-tab="bin" aria-checked="false">
+          <span class="tab-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18l-2.2 10.2a1 1 0 0 1-1 .8H6.2a1 1 0 0 1-1-.8z" fill="currentColor"/><path d="M8 9l4-5 4 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span>
+          <span>شكل سلات</span>
+        </button>
+        <button class="tab" role="radio" data-tab="place" aria-checked="false">
+          <span class="tab-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3" fill="#ffffff"/><rect x="2" y="9" width="8" height="10" fill="currentColor"/><rect x="11" y="6" width="7" height="13" fill="currentColor"/><rect x="0" y="19" width="24" height="3" fill="currentColor"/></svg></span>
+          <span>أماكن</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="pauseScreen" hidden>
+    <div class="pause-col">
+      <div class="rest" aria-label="استراحة"><span class="g">ا</span><span class="w">س&zwj;</span><span class="g">&zwj;ت&zwj;</span><span class="w">&zwj;ر</span><span class="g">ا</span><span class="w">ح&zwj;</span><span class="g">&zwj;ة</span></div>
+      <div class="menu-row">
+      <button class="play" id="pauseHome" aria-label="الصفحة الرئيسية">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2L21.5 11.4H19V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8.6H2.5zM10 21v-5.5h4V21z" fill="#fff" fill-rule="evenodd" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="play" id="resumeBtn" aria-label="أكمل">
+        <svg viewBox="0 0 24 24" aria-hidden="true" style="margin-inline-end:-4px"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" fill="#fff"/></svg>
+      </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="rotate" hidden role="alert">
+  <svg viewBox="0 0 24 24" fill="none" stroke="#f0b52a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>
+  <p>ضع الجوال عمودي</p>
+  <p>اللعبة تشتغل على الوضع العمودي فقط</p>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const $ = id => document.getElementById(id);
+  const toAr = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+
+  // difficulty: start speed, speed growth per second, top speed, gap between balls, box size
+  const LEVELS = {
+    easy:   { base: 65,  ramp: 1.1, cap: 200, gapMax: 1.9, gapMin: 1.0,  gapDecay: 0.009, boxScale: 1.25 },
+    medium: { base: 95,  ramp: 1.9, cap: 290, gapMax: 1.45, gapMin: 0.7, gapDecay: 0.012, boxScale: 1.0 },
+    hard:   { base: 140, ramp: 3.0, cap: 400, gapMax: 1.05, gapMin: 0.48, gapDecay: 0.015, boxScale: 0.72 }
+  };
+  let level = 'medium', diff = 0.5; // diff: 0 easy … 1 hard, blended smoothly
+  function P() {
+    const lo = diff <= 0.5, a = lo ? LEVELS.easy : LEVELS.medium, b = lo ? LEVELS.medium : LEVELS.hard, t = lo ? diff * 2 : (diff - 0.5) * 2;
+    const o = {}; for (const k in a) o[k] = a[k] + (b[k] - a[k]) * t; return o;
+  }
+
+  // ---- skins (store). The gold ball is fixed and never sold.
+  const GOLD_BALL = { id: 'gold', hi: '#ffe9a0', fill: '#d99a1e', seam: '#d8333a', pat: 'seams' };
+  const BALL_SKINS = [
+    { id: 'classic', name: 'كلاسيك', price: 0,  hi: '#ffffff', fill: '#d9d3c5', seam: '#d8333a', pat: 'seams' },
+    { id: 'blue',    name: 'أزرق',   price: 10, hi: '#9cc3f5', fill: '#3d7bd9', seam: '#ffffff', pat: 'seams' },
+    { id: 'purple',  name: 'بنفسجي', price: 12, hi: '#d6bcff', fill: '#8a5bd9', seam: '#ffffff', pat: 'seams' },
+    { id: 'orange',  name: 'برتقالي', price: 9, hi: '#ffd0a0', fill: '#ff8c3a', seam: '#222a3d', pat: 'seams' },
+    { id: 'pink',    name: 'وردي',   price: 8,  hi: '#ffd3e6', fill: '#ff6fa8', seam: '#ffffff', pat: 'seams' },
+    { id: 'black',   name: 'أسود',   price: 15, hi: '#5a6480', fill: '#1e2436', seam: '#ff6fa8', pat: 'seams' },
+    { id: 'band',    name: 'شريط',   price: 10, hi: '#ffffff', fill: '#d9d3c5', seam: '#3d7bd9', pat: 'band' },
+    { id: 'dots',    name: 'منقط',   price: 8,  hi: '#ffffff', fill: '#f2f2f5', seam: '#ff6fa8', pat: 'dots' },
+    { id: 'star',    name: 'نجمة',   price: 12, hi: '#bff0ff', fill: '#3d9ad9', seam: '#ffffff', pat: 'star' },
+    { id: 'hex',     name: 'سداسي',  price: 14, hi: '#ffffff', fill: '#e8e8ee', seam: '#222a3d', pat: 'hex' },
+    { id: 'yellow',  name: 'أصفر',   price: 9,  hi: '#fff3a8', fill: '#f0c419', seam: '#3d7bd9', pat: 'seams' },
+    { id: 'teal',    name: 'فيروزي', price: 10, hi: '#b9f2ec', fill: '#2fa89c', seam: '#ffffff', pat: 'seams' },
+    { id: 'navy',    name: 'كحلي',   price: 12, hi: '#7f8fc4', fill: '#1f2f66', seam: '#f0b52a', pat: 'seams' },
+    { id: 'lime',    name: 'ليموني', price: 9,  hi: '#e6ff9e', fill: '#9bd13a', seam: '#222a3d', pat: 'seams' },
+    { id: 'brown',   name: 'بني',    price: 11, hi: '#d9a77a', fill: '#8a5a33', seam: '#ffffff', pat: 'seams' },
+    { id: 'gray',    name: 'رمادي',  price: 8,  hi: '#ffffff', fill: '#9aa1b3', seam: '#e5383b', pat: 'seams' },
+    { id: 'magenta', name: 'ماجنتا', price: 13, hi: '#ffb3f0', fill: '#c02fa6', seam: '#ffffff', pat: 'seams' },
+    { id: 'sky',     name: 'سماوي',  price: 8,  hi: '#e0f7ff', fill: '#7fd3f5', seam: '#3d7bd9', pat: 'seams' },
+    { id: 'ring',    name: 'حلقة',   price: 12, hi: '#ffffff', fill: '#f2f2f5', seam: '#3aa676', pat: 'ring' },
+    { id: 'half',    name: 'نصفين',  price: 12, hi: '#ffd0a0', fill: '#ffffff', seam: '#ff8c3a', pat: 'half' },
+    { id: 'rainbow', name: 'قوس قزح', price: 100, hi: '#ffffff', fill: '#ffffff', seam: '#ffffff', pat: 'rainbow' },
+    { id: 'mint',    name: 'نعناعي', price: 10, hi: '#e4fff3', fill: '#7fe0b5', seam: '#2b5f8a', pat: 'seams' },
+    { id: 'coral',   name: 'مرجاني', price: 10, hi: '#ffd6cc', fill: '#ff7a66', seam: '#ffffff', pat: 'seams' },
+    { id: 'silver',  name: 'فضي',    price: 11, hi: '#ffffff', fill: '#c7ccd6', seam: '#3d7bd9', pat: 'seams' },
+    { id: 'indigo',  name: 'نيلي',   price: 13, hi: '#b7b5ff', fill: '#4f46c9', seam: '#ffe27a', pat: 'seams' },
+    { id: 'crimson', name: 'قرمزي',  price: 12, hi: '#ffb3b3', fill: '#b3122e', seam: '#ffffff', pat: 'seams' },
+    { id: 'sand',    name: 'رملي',   price: 9,  hi: '#fff8e6', fill: '#e6cfa0', seam: '#8a5a33', pat: 'seams' },
+    { id: 'olive',   name: 'زيتوني', price: 11, hi: '#dfe8b0', fill: '#7a8f2a', seam: '#ffffff', pat: 'seams' },
+    { id: 'ice',     name: 'جليدي',  price: 9,  hi: '#ffffff', fill: '#bfe9ff', seam: '#2b8ac9', pat: 'seams' },
+    { id: 'plum',    name: 'برقوقي', price: 13, hi: '#e0b8e8', fill: '#7a2f7a', seam: '#ffe27a', pat: 'seams' },
+    { id: 'ocean',   name: 'محيطي',  price: 10, hi: '#c8f0ff', fill: '#1a7fa6', seam: '#ffffff', pat: 'seams' }
+  ];
+  const BIN_COLORS = [
+    ['white', 'أبيض', '#ffffff', '#dde3ec', '#f7f9fc', '#f0b52a'],
+    ['blue', 'أزرق', '#5b93e6', '#3d7bd9', '#7aa9ee', '#ffffff'],
+    ['purple', 'بنفسجي', '#a57ef0', '#8a5bd9', '#b99af5', '#ffffff'],
+    ['black', 'أسود', '#3a4560', '#222a3d', '#4b5878', '#ff6fa8'],
+    ['orange', 'برتقالي', '#ffb066', '#ff8c3a', '#ffc48f', '#222a3d'],
+    ['pink', 'وردي', '#ff9ccb', '#ff6fa8', '#ffb8d8', '#ffffff'],
+    ['yellow', 'أصفر', '#ffe27a', '#f0b52a', '#ffeca8', '#3d7bd9'],
+    ['teal', 'فيروزي', '#6fd6cc', '#2fa89c', '#9fe6de', '#ffffff'],
+    ['navy', 'كحلي', '#4f6bb8', '#1f2f66', '#7088cc', '#f0b52a'],
+    ['brown', 'بني', '#c08a5a', '#8a5a33', '#d6a57c', '#ffffff'],
+    ['gray', 'رمادي', '#b8bfcf', '#8a91a3', '#d2d7e2', '#e5383b'],
+    ['lime', 'ليموني', '#c6ef5a', '#8fc42a', '#d8f58a', '#222a3d'],
+    ['magenta', 'ماجنتا', '#e070d0', '#b02fa6', '#eb9ae0', '#ffffff'],
+    ['sky', 'سماوي', '#9ee6ff', '#5fc4ee', '#c0f0ff', '#3d7bd9'],
+    ['mint', 'نعناعي', '#b9f5dc', '#7fd9b5', '#e4fff3', '#2b5f8a'],
+    ['coral', 'مرجاني', '#ffb3a3', '#ff7a66', '#ffd6cc', '#ffffff'],
+    ['indigo', 'نيلي', '#8f8cff', '#4f46c9', '#b7b5ff', '#ffe27a'],
+    ['crimson', 'قرمزي', '#e0556b', '#b3122e', '#ffb3b3', '#ffffff']
+  ];
+  const BIN_SHAPES = [['bin', 'علبة'], ['bucket', 'دلو'], ['tray', 'صينية'], ['tall', 'طويلة'], ['wide', 'عريضة'], ['cone', 'مخروطية']];
+  const BIN_PATS = ['plain', 'stripe', 'inner', 'dots'];
+  const BIN_PRICE = { plain: 8, stripe: 10, inner: 12, dots: 14 };
+  const BIN_SKINS = [];
+  BIN_COLORS.forEach((col, ci) => {
+    BIN_SHAPES.forEach(([shape, shapeName], si) => {
+      const pat = ci === 0 && si === 0 ? 'stripe' : BIN_PATS[(ci + si) % 4];
+      const id = ci === 0 && si === 0 ? 'white-bin-plain' : col[0] + '-' + shape + '-' + pat;
+      BIN_SKINS.push({
+        id, name: shapeName + ' ' + col[1], shape, pat,
+        price: id === 'white-bin-plain' ? 0 : BIN_PRICE[pat],
+        body: col[2], body2: col[3], rim: col[4], stripe: col[5]
+      });
+    });
+  });
+
+  BIN_SKINS.push({ id: 'rainbow-bin', name: 'قوس قزح', shape: 'bin', pat: 'plain', price: 100, rainbow: true, body: '#ff6fa8', body2: '#ffe27a', rim: '#ffffff', stripe: '#3d7bd9' });
+
+  const PLACES = [
+    { id: 'field', name: 'ملعب', price: 0 },
+    { id: 'street', name: 'شارع', price: 30 },
+    { id: 'park', name: 'حديقة', kind: 'out', price: 20, sky: ['#7ec8f5', '#e6f6ff'], ground: '#5aa84a', ground2: '#4c9a3e', deco: 'trees' },
+    { id: 'beach', name: 'شاطئ', kind: 'out', price: 25, sky: ['#5fc4f0', '#e9fbff'], ground: '#f2d28a', ground2: '#e8c574', deco: 'water' },
+    { id: 'desert', name: 'صحراء', kind: 'out', price: 25, sky: ['#f5b56b', '#ffe6b8'], ground: '#e0a55c', ground2: '#d29248', deco: 'dunes' },
+    { id: 'snow', name: 'ثلج', kind: 'out', price: 30, sky: ['#2b3a66', '#8ea6d6'], ground: '#f2f6ff', ground2: '#dfe8f7', deco: 'trees' },
+    { id: 'home', name: 'بيت', kind: 'room', price: 25, wall: '#e9d3b0', floor: '#9a6b3f', deco: 'window' },
+    { id: 'gym', name: 'صالة', kind: 'room', price: 35, wall: '#2b2f3c', floor: '#c58b4c', deco: 'court' },
+    { id: 'school', name: 'مدرسة', kind: 'room', price: 30, wall: '#eef3e6', floor: '#b98a55', deco: 'board' },
+    { id: 'office', name: 'مكتب', kind: 'room', price: 40, wall: '#d7dde8', floor: '#7d8699', deco: 'window' },
+    { id: 'cafe', name: 'مقهى', kind: 'room', price: 35, wall: '#7a4b2b', floor: '#4a2c1a', deco: 'counter' },
+    { id: 'shop', name: 'محل', kind: 'room', price: 40, wall: '#f5f0ff', floor: '#c9c3d9', deco: 'shelves' },
+    { id: 'forest', name: 'غابة', kind: 'out', price: 30, sky: ['#4f8a6a', '#bfe3c8'], ground: '#2f6b3a', ground2: '#285c31', deco: 'trees' },
+    { id: 'lake', name: 'بحيرة', kind: 'out', price: 25, sky: ['#9ad8f5', '#f0fbff'], ground: '#9fd47a', ground2: '#8cc26a', deco: 'water' },
+    { id: 'autumn', name: 'خريف', kind: 'out', price: 30, sky: ['#f7a56b', '#ffe2c2'], ground: '#c9822f', ground2: '#b5711f', deco: 'trees' },
+    { id: 'night-desert', name: 'صحراء ليل', kind: 'out', price: 35, sky: ['#1c2748', '#4a5a8a'], ground: '#7a5a36', ground2: '#664a2c', deco: 'dunes' },
+    { id: 'winter', name: 'شتاء', kind: 'out', price: 35, sky: ['#37527a', '#c9dcef'], ground: '#eef4fb', ground2: '#dfe8f4', deco: 'trees' },
+    { id: 'library', name: 'مكتبة', kind: 'room', price: 35, wall: '#5a3b28', floor: '#8a5a33', deco: 'shelves' },
+    { id: 'kitchen', name: 'مطبخ', kind: 'room', price: 30, wall: '#f3f6f8', floor: '#8c939e', deco: 'counter' },
+    { id: 'classroom', name: 'فصل', kind: 'room', price: 30, wall: '#dfeedd', floor: '#a9784a', deco: 'board' },
+    { id: 'bedroom', name: 'غرفة نوم', kind: 'room', price: 35, wall: '#c9b8e8', floor: '#7a5a8a', deco: 'window' }
+  ];
+
+  // store state: equipped skins, owned skins, and coins (earned by playing)
+  const BASE_XP = { easy: 100, medium: 300, hard: 500, pro: 1000 };
+  // every difficulty keeps its own level and XP
+  const store = { equipped: { ball: 'classic', bin: 'white-bin-plain', place: 'field' }, owned: { ball: ['classic'], bin: ['white-bin-plain'], place: ['field'] }, coins: 0, prog: { easy: { lvl: 1, xp: 0 }, medium: { lvl: 1, xp: 0 }, hard: { lvl: 1, xp: 0 }, pro: { lvl: 1, xp: 0 } }, rew: { claimed: {}, c: { catches: 0, golds: 0, pairs: 0, triples: 0, best: 0, proBest: 0, maxLvl: 1, easy: 0, medium: 0, hard: 0, pro: 0, games: 0 } }, xpVer: 3 };
+  try {
+    const s = JSON.parse(localStorage.getItem('ballCatchStore') || 'null');
+    if (s) {
+      for (const kind of ['ball', 'bin', 'place']) {
+        const list = kind === 'ball' ? BALL_SKINS : kind === 'bin' ? BIN_SKINS : PLACES;
+        const own = Array.isArray(s.owned && s.owned[kind]) ? s.owned[kind].filter(id => list.some(k => k.id === id)) : [];
+        if (!own.includes(list[0].id)) own.unshift(list[0].id);
+        store.owned[kind] = own;
+        const eq = s.equipped && s.equipped[kind];
+        if (own.includes(eq)) store.equipped[kind] = eq;
+      }
+      if (typeof s.coins === 'number' && s.coins >= 0) store.coins = s.coins;
+      if (s.rew && typeof s.rew === 'object') store.rew = { claimed: s.rew.claimed || {}, c: Object.assign({}, store.rew.c, s.rew.c || {}) };
+      if (s.prog && typeof s.prog === 'object') {
+        for (const k in store.prog) {
+          const p = s.prog[k];
+          if (p && typeof p.lvl === 'number' && p.lvl >= 1) store.prog[k].lvl = Math.floor(p.lvl);
+          if (p && typeof p.xp === 'number' && p.xp >= 0) store.prog[k].xp = p.xp;
+        }
+      } else if (s.xpVer === 2 && typeof s.lvl === 'number' && s.lvl >= 1) {
+        // older save with one shared level: keep it on easy
+        store.prog.easy = { lvl: Math.floor(s.lvl), xp: typeof s.xp === 'number' && s.xp >= 0 ? s.xp : 0 };
+      }
+      // carry any overflow so a bar never shows more than its cap
+      for (const k in store.prog) { const p = store.prog[k]; while (p.xp >= BASE_XP[k] * p.lvl) { p.xp -= BASE_XP[k] * p.lvl; p.lvl++; } }
+    }
+  } catch (e) {}
+  function saveStore() { try { localStorage.setItem('ballCatchStore', JSON.stringify(store)); } catch (e) {} }
+  const ballSkin = () => BALL_SKINS.find(k => k.id === store.equipped.ball) || BALL_SKINS[0];
+  const binSkin = () => BIN_SKINS.find(k => k.id === store.equipped.bin) || BIN_SKINS[0];
+
+  let W = 0, H = 0, dpr = 1, S = 1, EX = 0, EY = 0, stars = [];
+  const stage = document.querySelector('.stage');
+  // the game is designed at 400x780 and scaled to fill the window, keeping its proportions
+  // the game area stays 400 wide; the scenery is drawn further out on wide windows, so no edge shows
+  function sizeCanvas() {
+    const vw = window.innerWidth, vh = window.innerHeight;
+    // upright phones get the whole game at its natural size; wide screens get the bigger size
+    const k = vw < vh ? 0.88 : 1.35;
+    S = Math.min(vw / W, vh / H) * k;
+    // extra margin on every side: the scenery always reaches the frame edges, the page crops the rest
+    EX = Math.max(0, (vw / S - W) / 2) + 60;
+    // centre the game in the window (the HUD follows the window top); the basket sits a bit higher to stay on screen
+    const topPx = (vh - H * S) / 2;
+    stage.style.top = topPx + 'px';
+    document.querySelector('.hud').style.top = (-topPx / S) + 'px';
+    // the HUD spans the whole window too, so its buttons stay at the window's edges
+    const hud = document.querySelector('.hud');
+    hud.style.left = (-(vw - (W + 2 * EX) * S) / 2 / S) + 'px';
+    hud.style.right = 'auto';
+    hud.style.width = (vw / S) + 'px';
+    stage.style.transformOrigin = '50% 0';
+    stage.style.transform = `translateX(-50%) scale(${S})`;
+    stage.style.width = (W + 2 * EX) + 'px';
+    // on tall windows the scenery also extends above and below the game, so no plain bands show
+    EY = Math.max(0, (vh / S - H) / 2) + 60;
+    canvas.style.top = (-EY) + 'px';
+    canvas.style.height = (H + 2 * EY) + 'px';
+    // the menu and the help/best/store/pause sheets cover the whole window too, not only the 400x780 box
+    document.querySelectorAll('.overlay').forEach(o => {
+      o.style.inset = 'auto';
+      o.style.left = '0px'; o.style.top = (-EY) + 'px';
+      o.style.width = (W + 2 * EX) + 'px'; o.style.height = (H + 2 * EY) + 'px';
+    });
+    canvas.width = Math.round((W + 2 * EX) * S * dpr); canvas.height = Math.round((H + 2 * EY) * S * dpr);
+    ctx.setTransform(dpr * S, 0, 0, dpr * S, EX * dpr * S, EY * dpr * S);
+  }
+  const box = { x: 0, tx: 0, y: 0, w: 110 };
+  const R = 14;
+  function sizeBox() {
+    box.w = Math.max(90, Math.min(124, W * 0.26)) * P().boxScale;
+    box.x = Math.min(Math.max(box.x || W / 2, box.w / 2), W - box.w / 2);
+    box.tx = box.x;
+  }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = stage.clientWidth; H = stage.clientHeight;
+    sizeCanvas();
+    stars = Array.from({ length: 420 }, () => ({ x: -1200 + Math.random() * (W + 2400), y: Math.random() * H * 0.55, r: Math.random() * 1.1 + 0.3, p: Math.random() * 6 }));
+    box.y = H - 140; // kept above the bottom edge so the basket stays on screen when the game is cropped
+    sizeBox();
+    // houses along a street behind the pitch
+    houses = [];
+    let hx = -1200;
+    while (hx < W + 1200) {
+      const w = 84 + Math.random() * 60, h = 72 + Math.random() * 64;
+      const cols = Math.max(1, Math.floor((w - 8) / 15)), rows = h > 100 ? 3 : h > 70 ? 2 : 1;
+      const win = [];
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) win.push({ c, r, on: Math.random() < 0.55 });
+      const pal = [['#2b3557', '#6b4329'], ['#30395e', '#7a4a2e'], ['#263050', '#5a3a2e'], ['#353e62', '#8a5a36']][Math.floor(Math.random() * 4)];
+      houses.push({ x: hx, w, h, roof: Math.random() < 0.75, wall: pal[0], roofCol: pal[1], cols, rows, win, door: 0.15 + Math.random() * 0.6, porch: Math.random() < 0.6, chimney: Math.random() < 0.4 });
+      hx += w + 4 + Math.random() * 6;
+    }
+    cars = [];
+    for (let i = 0; i < 9; i++) cars.push(makeCar(i % 2, -1200 + Math.random() * (W + 2400)));
+  }
+  let houses = [], cars = [];
+  const STREET = 24;
+  function makeCar(lane, x) {
+    const cols = ['#d94848', '#3d7bd9', '#e8e8ee', '#f0b52a', '#3aa676', '#8a8fa0'];
+    return { lane, x, w: 26 + Math.random() * 8, col: cols[Math.floor(Math.random() * cols.length)], v: (40 + Math.random() * 35) * (lane ? 1 : -1) };
+  }
+  function updateCars(dt) {
+    for (const c of cars) {
+      c.x += c.v * dt;
+      if (c.v > 0 && c.x > W + EX + 40) Object.assign(c, makeCar(c.lane, -EX - 40 - Math.random() * 160));
+      if (c.v < 0 && c.x < -EX - 40) Object.assign(c, makeCar(c.lane, W + EX + 40 + Math.random() * 160));
+    }
+  }
+  function drawCar(c, by) {
+    const { x, w } = c, dir = Math.sign(c.v);
+    ctx.save(); ctx.translate(x, by); ctx.scale(1.3, 1.3); ctx.translate(-x, -by);
+    // headlight beam (only on the lit side of the day/night cycle)
+    const fx = x + dir * w / 2;
+    const beam = ctx.createLinearGradient(fx, 0, fx + dir * 34, 0);
+    beam.addColorStop(0, `rgba(255,240,180,${0.45 * litAmt})`); beam.addColorStop(1, 'rgba(255,240,180,0)');
+    ctx.fillStyle = beam; ctx.beginPath(); ctx.moveTo(fx, by - 5); ctx.lineTo(fx + dir * 34, by - 9); ctx.lineTo(fx + dir * 34, by + 1); ctx.lineTo(fx, by - 2); ctx.closePath(); ctx.fill();
+    // soft shadow on the road
+    ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x, by + 1, w / 2 + 2, 1.4, 0, 0, Math.PI * 2); ctx.fill();
+    // body: rounded lower body with a sloped bonnet and boot
+    const bodyG = ctx.createLinearGradient(0, by - 7, 0, by - 1.5);
+    bodyG.addColorStop(0, 'rgba(255,255,255,.35)'); bodyG.addColorStop(0.5, 'rgba(255,255,255,0)'); bodyG.addColorStop(1, 'rgba(0,0,0,.3)');
+    ctx.fillStyle = c.col;
+    ctx.beginPath();
+    ctx.moveTo(x - w / 2, by - 2.2);
+    ctx.quadraticCurveTo(x - w / 2, by - 6.4, x - w * 0.38, by - 6.8);
+    ctx.lineTo(x + w * 0.38, by - 6.8);
+    ctx.quadraticCurveTo(x + w / 2, by - 6.4, x + w / 2, by - 2.2);
+    ctx.quadraticCurveTo(x + w / 2, by - 1.4, x + w / 2 - 1.2, by - 1.4);
+    ctx.lineTo(x - w / 2 + 1.2, by - 1.4);
+    ctx.quadraticCurveTo(x - w / 2, by - 1.4, x - w / 2, by - 2.2);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = bodyG; ctx.fill();
+    // cabin with glass
+    const glass = ctx.createLinearGradient(0, by - 10.5, 0, by - 6.5);
+    glass.addColorStop(0, '#2a3a5c'); glass.addColorStop(1, '#6f92bf');
+    ctx.fillStyle = c.col;
+    ctx.beginPath(); ctx.moveTo(x - w * 0.31, by - 6.6); ctx.quadraticCurveTo(x - w * 0.24, by - 10.6, x - w * 0.12, by - 10.6);
+    ctx.lineTo(x + w * 0.12, by - 10.6); ctx.quadraticCurveTo(x + w * 0.24, by - 10.6, x + w * 0.31, by - 6.6); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = glass;
+    ctx.beginPath(); ctx.moveTo(x - w * 0.27, by - 6.8); ctx.quadraticCurveTo(x - w * 0.21, by - 9.8, x - w * 0.11, by - 9.8);
+    ctx.lineTo(x + w * 0.11, by - 9.8); ctx.quadraticCurveTo(x + w * 0.21, by - 9.8, x + w * 0.27, by - 6.8); ctx.closePath(); ctx.fill();
+    // glint on the glass
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.moveTo(x - w * 0.12, by - 9.6); ctx.lineTo(x - w * 0.05, by - 9.6); ctx.lineTo(x - w * 0.14, by - 7); ctx.lineTo(x - w * 0.2, by - 7); ctx.closePath(); ctx.fill();
+    // window line between cabin and body
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x - w * 0.31, by - 6.9, w * 0.62, 0.6);
+    // lights: warm front, red rear with a small glow
+    ctx.fillStyle = '#fff4c2'; ctx.fillRect(dir > 0 ? x + w / 2 - 2.2 : x - w / 2, by - 5.2, 2, 1.4);
+    ctx.fillStyle = '#ff3b3b'; ctx.fillRect(dir > 0 ? x - w / 2 : x + w / 2 - 2, by - 5.2, 2, 1.4);
+    // dark bumper strip
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(x - w / 2 + 1, by - 2.4, w - 2, 1);
+    // wheel arches, door seam, side mirror and a roof sheen
+    ctx.fillStyle = 'rgba(0,0,0,.4)';
+    for (const k of [-0.3, 0.3]) { ctx.beginPath(); ctx.arc(x + k * w, by - 1.4, 3.2, Math.PI, 0); ctx.fill(); }
+    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(x - 0.4, by - 6, 0.8, 4.2);
+    ctx.fillStyle = c.col; ctx.beginPath(); ctx.arc(x + dir * w * 0.28, by - 7.4, 0.9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fillRect(x - w * 0.18, by - 10.2, w * 0.36, 0.5);
+    // wheels with rims
+    for (const k of [-0.3, 0.3]) {
+      ctx.fillStyle = '#0c0f18'; ctx.beginPath(); ctx.arc(x + k * w, by - 1.2, 2.3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#b8c2d2'; ctx.beginPath(); ctx.arc(x + k * w, by - 1.2, 1, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  // back row: taller buildings and towers behind the front houses (fixed layout, no randomness per frame)
+  function drawBackCity(top, mix, t) {
+    const base = top - STREET, day = mix > 0.5;
+    const bc = day ? ['#3b4a72', '#42527c', '#354468'] : ['#1f2945', '#243050', '#1b2540'];
+    for (let x = -1200, i = 0; x < W + 1200; x += 74, i++) {
+      if (i % 5 === 2) { // tower: tapered shaft with setback, lit glass with mullions, sheen, rooftop plant, antenna, blinking light
+        const th = 260 + Math.abs(Math.sin(i * 2.3)) * 120, cx = x + 22, w = 18, upW = 11, y0 = base - th;
+        const lowH = th * 0.72, lowTop = base - lowH, sx = cx - w / 2;
+        // shaft body with light from the left and shade on the right
+        ctx.fillStyle = bc[i % 3]; ctx.fillRect(sx, lowTop, w, lowH);
+        ctx.fillRect(cx - upW / 2, y0, upW, th - lowH);
+        const gsh = ctx.createLinearGradient(sx, 0, sx + w, 0);
+        gsh.addColorStop(0, 'rgba(255,255,255,.16)'); gsh.addColorStop(0.45, 'rgba(255,255,255,0)'); gsh.addColorStop(1, 'rgba(0,0,0,.4)');
+        ctx.fillStyle = gsh; ctx.fillRect(sx, lowTop, w, lowH); ctx.fillRect(cx - upW / 2, y0, upW, th - lowH);
+        // setback ledge and a thin crown on the upper part
+        ctx.fillStyle = '#18203a'; ctx.fillRect(sx - 2, lowTop - 2, w + 4, 3);
+        ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(cx - upW / 2 - 1, y0 - 1, upW + 2, 1);
+        // windows: glass rows with two mullions and a sheen line, lit ones fade out at dawn
+        const gA = lerpColor('#2a3358', '#5b6d99', mix), gB = lerpColor('#243052', '#52658f', mix);
+        for (let r = 0, wy = y0 + 6; wy < base - 8; r++, wy += 6) {
+          const upper = wy < lowTop, rw = upper ? upW : w, rx = cx - rw / 2 + 1, gw = rw - 2;
+          ctx.globalAlpha = 1; ctx.fillStyle = (r + i) % 2 ? gA : gB; ctx.fillRect(rx, wy, gw, 4);
+          if (((r * 3 + i) % 7 === 0 || (r + i) % 5 === 1) && mix < 1) { ctx.globalAlpha = (1 - mix) * 0.9; ctx.fillStyle = '#ffd877'; ctx.fillRect(rx, wy, gw, 4); ctx.globalAlpha = 1; }
+          ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(rx, wy, gw, 1);
+          ctx.fillStyle = 'rgba(10,14,30,.45)'; ctx.fillRect(rx + gw / 3, wy, 0.6, 4); ctx.fillRect(rx + (2 * gw) / 3, wy, 0.6, 4);
+        }
+        ctx.globalAlpha = 1;
+        // rooftop plant box, antenna and a blinking light
+        ctx.fillStyle = '#18203a'; ctx.fillRect(cx - 4, y0 - 4, 8, 4);
+        ctx.fillRect(cx - 0.75, y0 - 26, 1.5, 22);
+        ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 3 + i);
+        ctx.fillStyle = '#ff6b6b'; ctx.beginPath(); ctx.arc(cx, y0 - 27, 1.8, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+      } else {
+        const bh = 170 + Math.abs(Math.sin(i * 1.3)) * 120, bx = x, y0 = base - bh;
+        ctx.fillStyle = bc[i % 3]; ctx.fillRect(bx, y0, 62, bh);
+        ctx.fillStyle = '#18203a'; ctx.fillRect(bx - 2, y0 - 3, 66, 4);
+        for (let r = 0; r < Math.floor((bh - 12) / 18); r++) for (let c = 0; c < 2; c++) { ctx.fillStyle = !day && (c + r + i) % 3 === 0 ? '#ffd877' : day ? '#5b6d99' : '#2a3358'; ctx.fillRect(bx + 10 + c * 24, y0 + 10 + r * 18, 12, 8); }
+      }
+    }
+  }
+  function drawCity(top) {
+    const base = top - STREET;
+    const ROOF = 26; // pitched roof height
+    for (const h of houses) {
+      const y0 = base - h.h;
+      if (h.chimney && h.roof) { ctx.fillStyle = h.roofCol; ctx.fillRect(h.x + h.w * 0.68, y0 - ROOF + 4, 6, 14); }
+      // ground contact shadow, then the wall with a soft top-to-bottom shade
+      ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(h.x - 3, base, h.w + 6, 2);
+      ctx.fillStyle = h.wall; ctx.fillRect(h.x, y0, h.w, h.h);
+      const wallShade = ctx.createLinearGradient(0, y0, 0, base);
+      wallShade.addColorStop(0, 'rgba(255,255,255,.08)'); wallShade.addColorStop(1, 'rgba(0,0,0,.3)');
+      ctx.fillStyle = wallShade; ctx.fillRect(h.x, y0, h.w, h.h);
+      ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(h.x, y0, h.w, 1);
+      // brick courses, so the wall has texture instead of a flat colour
+      ctx.fillStyle = 'rgba(0,0,0,.09)';
+      for (let yy = y0 + 4; yy < base - 2; yy += 5) ctx.fillRect(h.x, yy, h.w, 0.6);
+      ctx.fillStyle = h.roofCol;
+      if (h.roof) {
+        ctx.beginPath(); ctx.moveTo(h.x - 4, y0 + 1); ctx.lineTo(h.x + h.w / 2, y0 - ROOF); ctx.lineTo(h.x + h.w + 4, y0 + 1); ctx.closePath(); ctx.fill();
+        // the shadow under the eave and a lighter ridge edge
+        ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(h.x, y0, h.w, 2);
+        // tile lines on the roof
+        ctx.fillStyle = 'rgba(0,0,0,.14)';
+        for (let t = 1; t < 5; t++) { const yy = y0 - ROOF * (t / 5); const hw = (h.w / 2 + 4) * (1 - t / 5); ctx.fillRect(h.x + h.w / 2 - hw, yy, hw * 2, 0.7); }
+        ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.moveTo(h.x - 4, y0 + 1); ctx.lineTo(h.x + h.w / 2, y0 - ROOF); ctx.lineTo(h.x + h.w / 2, y0 - ROOF + 1.5); ctx.lineTo(h.x - 3, y0 + 0.5); ctx.closePath(); ctx.fill();
+      }
+      else { ctx.fillStyle = h.roofCol; ctx.fillRect(h.x - 2, y0 - 3, h.w + 4, 4); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(h.x - 2, y0 + 1, h.w + 4, 1.5); }
+      const dw = 9, dh = 15, dx = h.x + h.door * (h.w - dw);
+      const ww = 8, wh = 9, gap = (h.w - h.cols * ww) / (h.cols + 1);
+      for (const w of h.win) {
+        const wx = h.x + gap + w.c * (ww + gap), wy = y0 + 6 + w.r * 18;
+        if (wy + wh > base - 3) continue;
+        if (wx + ww > dx - 2 && wx < dx + dw + 2 && wy + wh > base - dh - 3) continue;
+        ctx.fillStyle = '#11182e'; ctx.fillRect(wx - 1, wy - 1, ww + 2, wh + 2);
+        ctx.fillStyle = '#1b2440'; ctx.fillRect(wx, wy, ww, wh);
+        ctx.fillStyle = 'rgba(200,215,240,.35)'; ctx.fillRect(wx - 1.5, wy + wh + 1, ww + 3, 1);
+        if (w.r === 0 && (w.c % 2 === 0)) { // small balcony rail under the upper floor
+          ctx.fillStyle = 'rgba(190,200,220,.55)'; ctx.fillRect(wx - 3, wy + wh + 3, ww + 6, 0.8);
+          ctx.fillRect(wx - 3, wy + wh + 3, 0.8, 3); ctx.fillRect(wx + ww + 2.2, wy + wh + 3, 0.8, 3);
+        }
+        if (w.on && litAmt > 0) { ctx.globalAlpha = litAmt; ctx.fillStyle = '#ffd877'; ctx.fillRect(wx, wy, ww, wh); ctx.globalAlpha = 1; }
+        ctx.fillStyle = '#11182e'; ctx.fillRect(wx + ww / 2 - 0.5, wy, 1, wh); ctx.fillRect(wx, wy + wh / 2 - 0.5, ww, 1);
+      }
+      ctx.fillStyle = '#d9c7a8'; ctx.fillRect(dx - 1, base - dh - 1, dw + 2, 1.2);
+      ctx.fillStyle = '#6b4329'; ctx.fillRect(dx, base - dh, dw, dh);
+      ctx.fillStyle = '#4a2c1a'; ctx.fillRect(dx + 1.5, base - dh + 2, dw - 3, 5);
+      ctx.fillStyle = '#ffd877'; ctx.beginPath(); ctx.arc(dx + dw - 2.2, base - dh / 2 + 1, 0.9, 0, Math.PI * 2); ctx.fill();
+      if (h.porch) {
+        const g = ctx.createRadialGradient(dx + dw / 2, base - dh - 3, 0, dx + dw / 2, base - dh - 3, 13);
+        g.addColorStop(0, 'rgba(255,215,130,.55)'); g.addColorStop(1, 'rgba(255,215,130,0)');
+        ctx.fillStyle = g; ctx.fillRect(dx - 9, base - dh - 16, dw + 18, 26);
+        ctx.fillStyle = '#ffe3a0'; ctx.fillRect(dx + dw / 2 - 1, base - dh - 4, 2, 2);
+      }
+    }
+    // sidewalk, road, lane marks
+    ctx.fillStyle = '#4a4f63'; ctx.fillRect(-1200, base, W + 2400, 3);
+    ctx.fillStyle = '#262b3b'; ctx.fillRect(-1200, base + 3, W + 2400, STREET - 3);
+    const mid = base + 3 + (STREET - 3) / 2;
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    for (let x = -1194; x < W + 1200; x += 26) ctx.fillRect(x, mid - 0.75, 13, 1.5);
+    // street lamps
+    for (let x = -1170; x < W + 1200; x += 90) {
+      ctx.fillStyle = '#0e1426'; ctx.fillRect(x - 1, base - 30, 2, 31);
+      const g = ctx.createRadialGradient(x, base - 31, 0, x, base - 31, 22);
+      g.addColorStop(0, 'rgba(255,220,140,.5)'); g.addColorStop(1, 'rgba(255,220,140,0)');
+      if (litAmt > 0) { ctx.globalAlpha = litAmt; ctx.fillStyle = g; ctx.fillRect(x - 22, base - 53, 44, 44); ctx.globalAlpha = 1; }
+      ctx.fillStyle = `rgb(${mixC(201, 255)},${mixC(210, 227)},${mixC(224, 160)})`; ctx.beginPath(); ctx.arc(x, base - 31, 2.6, 0, Math.PI * 2); ctx.fill();
+    }
+    // cars drive behind the fence
+    for (const c of cars) drawCar(c, c.lane ? top - 1 : mid);
+    // a white fence along the road edge: horizontal rails and posts make a grid of open squares
+    const fTop = base - 60, fBot = top - 2;
+    ctx.fillStyle = 'rgba(217,221,230,.9)';
+    for (let y = fTop; y <= fBot; y += 13) ctx.fillRect(-1200, y, W + 2400, 2);
+    ctx.fillStyle = '#d9dde6';
+    for (let x = -1200; x < W + 1200; x += 14) ctx.fillRect(x, fTop, 2.5, fBot - fTop);
+  }
+  let balls = [], pops = [], state = 'menu', score = 0, caught = 0, elapsed = 0, spawnT = 0, missed = null, flash = 0, squish = 0;
+  const best = { easy: 0, medium: 0, hard: 0, pro: 0 };
+  for (const k in best) { try { best[k] = +localStorage.getItem('ballCatchBest_' + k) || 0; } catch (e) {} }
+  function showBests() { for (const k in best) if ($('best-' + k)) $('best-' + k).textContent = toAr(best[k]); }
+  showBests();
+
+  // ---- levels
+  const levelBtns = [...document.querySelectorAll('.faces button')];
+  const slider = $('diff');
+  function lerpColor(c1, c2, t) {
+    const p = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+    const a = p(c1), b = p(c2);
+    return 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',') + ')';
+  }
+  function setDiff(v) { // slider value: 0 = hard (left) … 100 = easy (right)
+    diff = 1 - v / 100;
+    level = diff < 0.34 ? 'easy' : diff < 0.67 ? 'medium' : 'hard';
+    slider.value = v;
+    slider.style.setProperty('--rot', (v * 3.6) + 'deg');
+    levelBtns.forEach(b => b.setAttribute('aria-checked', b.dataset.level === level ? 'true' : 'false'));
+    const col = diff <= 0.5 ? lerpColor('#4cc35a', '#ffcc33', diff * 2) : lerpColor('#ffcc33', '#e5383b', (diff - 0.5) * 2);
+    slider.style.setProperty('--track', col);
+    try { localStorage.setItem('ballCatchDiff', v); } catch (e) {}
+    sizeBox();
+  }
+  // the level follows the face the ball is nearest to, so all four faces (including pro) can be reached
+  function faceV(btn) { const sr = slider.getBoundingClientRect(), fr = btn.getBoundingClientRect(), th = sr.height; return (fr.left + fr.width / 2 - sr.left - th / 2) / (sr.width - th) * 100; }
+  function nearestFace(v) { let best = levelBtns[0], bd = Infinity; for (const b of levelBtns) { const d = Math.abs(faceV(b) - v); if (d < bd) { bd = d; best = b; } } return best; }
+  // while dragging, the track colour blends smoothly: green (easy) → yellow (medium) → red (hard) → purple (pro)
+  function trackColorAt(v) {
+    const cols = { easy: '#4cc35a', medium: '#ffcc33', hard: '#e5383b', pro: '#8a3ffc' };
+    const stops = Object.keys(cols).map(n => ({ v: faceV(levelBtns.find(b => b.dataset.level === n)), c: cols[n] })).sort((a, b) => a.v - b.v);
+    if (v <= stops[0].v) return stops[0].c;
+    if (v >= stops[stops.length - 1].v) return stops[stops.length - 1].c;
+    for (let i = 0; i < stops.length - 1; i++) {
+      const a = stops[i], z = stops[i + 1];
+      if (v >= a.v && v <= z.v) return lerpColor(a.c, z.c, (v - a.v) / ((z.v - a.v) || 1));
+    }
+    return stops[0].c;
+  }
+  slider.addEventListener('input', () => { const v = +slider.value; setLevelOnly(nearestFace(v).dataset.level); slider.style.setProperty('--rot', (v * 3.6) + 'deg'); slider.style.setProperty('--track', trackColorAt(v)); });
+  slider.addEventListener('change', () => { setLevelOnly(nearestFace(+slider.value).dataset.level); placeKnob(); setLevelTag(); });
+  function placeKnob() { // the ball on the bar sits right under the selected face
+    const f = document.querySelector('.faces button[aria-checked="true"]'); if (!f) return;
+    const sr = slider.getBoundingClientRect(), fr = f.getBoundingClientRect();
+    const th = sr.height, v = Math.max(0, Math.min(100, (fr.left + fr.width / 2 - sr.left - th / 2) / (sr.width - th) * 100));
+    slider.value = v; slider.style.setProperty('--rot', (v * 3.6) + 'deg');
+  }
+  // sets the difficulty without moving the knob (the knob follows the finger while dragging)
+  function setLevelOnly(name) {
+    if (name === 'pro') { level = 'pro'; diff = 1; slider.style.setProperty('--track', '#8a3ffc'); }
+    else {
+      level = name; diff = { easy: 0, medium: 0.5, hard: 1 }[name];
+      const col = diff <= 0.5 ? lerpColor('#4cc35a', '#ffcc33', diff * 2) : lerpColor('#ffcc33', '#e5383b', (diff - 0.5) * 2);
+      slider.style.setProperty('--track', col);
+    }
+    levelBtns.forEach(b => b.setAttribute('aria-checked', b.dataset.level === name ? 'true' : 'false'));
+    if (name !== 'pro') try { localStorage.setItem('ballCatchDiff', Math.round((1 - diff) * 100)); } catch (e) {}
+    sizeBox();
+  }
+  levelBtns.forEach(b => b.addEventListener('click', () => { setLevelOnly(b.dataset.level); placeKnob(); setLevelTag(); }));
+  let startV = 50;
+  try { const s = localStorage.getItem('ballCatchDiff'); if (s !== null && s !== '' && !isNaN(+s)) startV = +s; } catch (e) {}
+  setDiff(startV); requestAnimationFrame(placeKnob);
+
+  // sound settings: effects on/off and volume, background music volume
+  let sfxOn = true, sfxVol = 1, musicVol = 0.6, musicNode = null, vibOn = true;
+  try { const v = JSON.parse(localStorage.getItem('ballCatchSound') || 'null'); if (v) { sfxOn = v.on !== false; vibOn = v.vib !== false; sfxVol = typeof v.sfx === 'number' ? v.sfx : 1; musicVol = typeof v.music === 'number' ? v.music : 0.6; } } catch (e) {}
+  function saveSound() { try { localStorage.setItem('ballCatchSound', JSON.stringify({ on: sfxOn, vib: vibOn, sfx: sfxVol, music: musicVol })); } catch (e) {} }
+  function startMusic() {
+    if (musicNode) return;
+    const a = audio(); if (!a) return;
+    const g = a.createGain(); g.gain.value = musicVol * 0.05; g.connect(a.destination);
+    for (const f of [130.8, 196, 261.6]) { const o = a.createOscillator(); o.type = 'sine'; o.frequency.value = f; o.connect(g); o.start(); }
+    musicNode = g;
+  }
+  function applySound() { if (musicNode) musicNode.gain.value = musicVol * 0.05; }
+  function syncSound() {
+    $('sfxRange').value = Math.round(sfxVol * 100); $('musRange').value = Math.round(musicVol * 100);
+    $('sfxPct').textContent = toAr(Math.round(sfxVol * 100)) + '%';
+    $('musPct').textContent = toAr(Math.round(musicVol * 100)) + '%';
+    $('sfxToggle').classList.toggle('off', !sfxOn);
+    $('sndBtn').classList.toggle('off', !sfxOn); $('sndBtn').querySelector('.lbl').textContent = sfxOn ? 'مشغل' : 'مقفل';
+    $('vibBtn').classList.toggle('off', !vibOn); $('vibBtn').querySelector('.lbl').textContent = vibOn ? 'مشغل' : 'مقفل';
+  }
+  function buzz(pattern) { if (vibOn && navigator.vibrate) { try { navigator.vibrate(pattern); } catch (e) {} } }
+  $('sfxRange').addEventListener('input', () => { sfxVol = +$('sfxRange').value / 100; saveSound(); syncSound(); });
+  $('musRange').addEventListener('input', () => { musicVol = +$('musRange').value / 100; saveSound(); applySound(); syncSound(); });
+  $('sfxToggle').addEventListener('click', () => { sfxOn = !sfxOn; saveSound(); syncSound(); });
+  $('gearBtn').addEventListener('click', () => { syncSound(); $('menu').hidden = true; $('settingsSheet').hidden = false; });
+  $('sndBtn').addEventListener('click', () => { sfxOn = !sfxOn; saveSound(); syncSound(); });
+  $('listBtn').addEventListener('click', () => { syncSound(); $('settingsSheet').hidden = true; $('soundSheet').hidden = false; });
+  $('homeSetBtn').addEventListener('click', () => { $('settingsSheet').hidden = true; $('menu').hidden = false; });
+  // start the game over: progress (levels and XP for every difficulty), best scores and coins go back to zero
+  function resetGame() {
+    for (const k in store.prog) store.prog[k] = { lvl: 1, xp: 0 };
+    store.coins = 0;
+    // rewards and their counters start over
+    store.rew = { claimed: {}, c: { catches: 0, golds: 0, pairs: 0, triples: 0, best: 0, proBest: 0, maxLvl: 1, easy: 0, medium: 0, hard: 0, pro: 0, games: 0 } };
+    // purchased skins go back to the starting ones
+    store.owned = { ball: ['classic'], bin: ['white-bin-plain'], place: ['field'] };
+    store.equipped = { ball: 'classic', bin: 'white-bin-plain', place: 'field' };
+    saveStore();
+    for (const k in best) { best[k] = 0; try { localStorage.removeItem('ballCatchBest_' + k); } catch (e) {} }
+    showBests(); setLevelTag();
+  }
+  $('resetBtn').addEventListener('click', () => { $('resetSheet').hidden = false; });
+  $('resetNo').addEventListener('click', () => { $('resetSheet').hidden = true; });
+  $('resetOk').addEventListener('click', () => { resetGame(); $('resetSheet').hidden = true; $('settingsSheet').hidden = true; $('menu').hidden = false; });
+  $('vibBtn').addEventListener('click', () => { vibOn = !vibOn; saveSound(); syncSound(); buzz(20); });
+  addEventListener('pointerdown', startMusic, { once: true });
+  syncSound();
+
+  // top bar: name (saved on this device), settings and store
+  try { $('pname').value = localStorage.getItem('ballCatchName') || ''; } catch (e) {}
+  $('pname').addEventListener('input', e => { try { localStorage.setItem('ballCatchName', e.target.value.slice(0, 12)); } catch (e2) {} });
+  $('settingsBtn').addEventListener('click', () => { isDay = !isDay; try { localStorage.setItem('ballCatchDay', isDay ? '1' : '0'); } catch (e) {} applyDay(); });
+  $('topStoreBtn').addEventListener('click', () => openStore('ball'));
+  $('topPlaceBtn').addEventListener('click', () => openStore('place'));
+
+  // ---- store
+  const storeGrid = $('storeGrid');
+  const storeTabs = [...document.querySelectorAll('.tab')];
+  let storeTab = 'ball';
+  function makePreview(kind, skin) {
+    const cw = 84, ch = 66;
+    const c = document.createElement('canvas');
+    c.width = cw * dpr; c.height = ch * dpr; c.style.width = cw + 'px'; c.style.height = ch + 'px';
+    const g = c.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (kind === 'ball') { paintBall(g, cw / 2, ch / 2, 25, -0.5, skin); }
+    else { g.translate(cw / 2, ch / 2); g.scale(0.45, 0.45); paintBin(g, skin, false); }
+    return c;
+  }
+  function openStore(tab) {
+    storeTab = tab;
+    $('menu').hidden = true; $('storeSheet').hidden = false;
+    $('storeGrid').textContent = '';
+    requestAnimationFrame(renderStore);
+  }
+  // rewards: counters are kept while playing; a reward can be claimed once its condition holds
+  const REWARDS = [
+    { id: 'c10', name: 'امسك 10 كرات', coins: 3, t: c => c.catches >= 10 },
+    { id: 'c25', name: 'امسك 25 كرة', coins: 5, t: c => c.catches >= 25 },
+    { id: 'c50', name: 'امسك 50 كرة', coins: 10, t: c => c.catches >= 50 },
+    { id: 'c100', name: 'امسك 100 كرة', coins: 15, t: c => c.catches >= 100 },
+    { id: 'c250', name: 'امسك 250 كرة', coins: 25, t: c => c.catches >= 250 },
+    { id: 'c500', name: 'امسك 500 كرة', coins: 40, t: c => c.catches >= 500 },
+    { id: 'c1000', name: 'امسك 1000 كرة', coins: 70, t: c => c.catches >= 1000 },
+    { id: 'g1', name: 'امسك كرة ذهبية', coins: 5, t: c => c.golds >= 1 },
+    { id: 'g5', name: 'امسك 5 كرات ذهبية', coins: 10, t: c => c.golds >= 5 },
+    { id: 'g10', name: 'امسك 10 كرات ذهبية', coins: 15, t: c => c.golds >= 10 },
+    { id: 'g25', name: 'امسك 25 كرة ذهبية', coins: 30, t: c => c.golds >= 25 },
+    { id: 'p1', name: 'امسك كورتين في نفس الوقت', coins: 5, t: c => c.pairs >= 1 },
+    { id: 'p10', name: 'امسك كورتين في نفس الوقت 10 مرات', coins: 15, t: c => c.pairs >= 10 },
+    { id: 't1', name: 'امسك 3 كرات في نفس الوقت', coins: 10, t: c => c.triples >= 1 },
+    { id: 't5', name: 'امسك 3 كرات في نفس الوقت 5 مرات', coins: 25, t: c => c.triples >= 5 },
+    { id: 's50', name: 'اجمع 50 نقطة في جولة وحدة', coins: 5, t: c => c.best >= 50 },
+    { id: 's100', name: 'اجمع 100 نقطة في جولة وحدة', coins: 10, t: c => c.best >= 100 },
+    { id: 's200', name: 'اجمع 200 نقطة في جولة وحدة', coins: 20, t: c => c.best >= 200 },
+    { id: 's300', name: 'اجمع 300 نقطة في جولة وحدة', coins: 35, t: c => c.best >= 300 },
+    { id: 'l2', name: 'وصل المستوى 2', coins: 10, t: c => c.maxLvl >= 2 },
+    { id: 'l3', name: 'وصل المستوى 3', coins: 15, t: c => c.maxLvl >= 3 },
+    { id: 'l5', name: 'وصل المستوى 5', coins: 30, t: c => c.maxLvl >= 5 },
+    { id: 'l10', name: 'وصل المستوى 10', coins: 60, t: c => c.maxLvl >= 10 },
+    { id: 'e1', name: 'العب جولة في السهل', coins: 3, t: c => c.easy >= 1 },
+    { id: 'm1', name: 'العب جولة في المتوسط', coins: 3, t: c => c.medium >= 1 },
+    { id: 'h1', name: 'العب جولة في الصعب', coins: 5, t: c => c.hard >= 1 },
+    { id: 'pr1', name: 'العب جولة في المحترف', coins: 10, t: c => c.pro >= 1 },
+    { id: 'gm10', name: 'العب 10 جولات', coins: 10, t: c => c.games >= 10 },
+    { id: 'gm50', name: 'العب 50 جولة', coins: 30, t: c => c.games >= 50 },
+    { id: 'pb100', name: 'اجمع 100 نقطة في المحترف', coins: 30, t: c => c.proBest >= 100 },
+    { id: 'cert1', name: 'شهادة المبتدئ: استلم 5 مكافآت', coins: 20, t: c => c.claimedN >= 5 },
+    { id: 'cert2', name: 'شهادة المحترف: استلم 15 مكافأة', coins: 40, t: c => c.claimedN >= 15 },
+    { id: 'cert3', name: 'شهادة البطل: استلم 30 مكافأة', coins: 100, t: c => c.claimedN >= 30 }
+  ];
+  function rewardCounters() { // the highest level reached in any difficulty counts
+    return Object.assign({}, store.rew.c, { claimedN: Object.keys(store.rew.claimed).length, maxLvl: Math.max(store.rew.c.maxLvl, ...Object.values(store.prog).map(p => p.lvl)) });
+  }
+  function rewardDone(r) { return !!r.t(rewardCounters()); }
+  function claimReward(id) {
+    const r = REWARDS.find(x => x.id === id);
+    if (!r || store.rew.claimed[id] || !rewardDone(r)) return;
+    store.rew.claimed[id] = true; store.coins += r.coins; saveStore(); renderRewards();
+  }
+  function renderRewards() {
+    const box = $('rewList'); box.textContent = '';
+    $('rewCoins').textContent = 'عملاتك: ' + toAr(store.coins);
+    // a claimed reward leaves the list
+    const left = REWARDS.filter(r => !store.rew.claimed[r.id]);
+    if (!left.length) { const e = document.createElement('p'); e.className = 'rew-name'; e.textContent = 'خلصت كل المكافآت'; box.appendChild(e); }
+    for (const r of left) {
+      const done = rewardDone(r), claimed = false;
+      const card = document.createElement('div'); card.className = 'rew-card';
+      const t = document.createElement('span'); t.className = 'rew-name'; t.textContent = r.name;
+      const c = document.createElement('span'); c.className = 'rew-coins'; c.textContent = 'المكافأة: ' + toAr(r.coins) + ' عملة';
+      const btn = document.createElement('button'); btn.className = 'rew-btn';
+      btn.textContent = claimed ? 'تم الاستلام' : 'استلم';
+      btn.disabled = claimed || !done;
+      btn.addEventListener('click', () => claimReward(r.id));
+      card.append(t, c, btn); box.appendChild(card);
+    }
+  }
+  $('rewBtn').addEventListener('click', () => { $('menu').hidden = true; renderRewards(); $('rewardSheet').hidden = false; });
+  function renderStore() {
+    const kind = storeTab;
+    const list = kind === 'ball' ? BALL_SKINS : kind === 'bin' ? BIN_SKINS : PLACES;
+    $('coins').textContent = 'عملاتك: ' + toAr(store.coins);
+    storeGrid.textContent = '';
+    for (const sk of list) {
+      const owned = store.owned[kind].includes(sk.id);
+      const b = document.createElement('button');
+      b.className = 'item' + (owned ? ' own' : '') + (!owned && store.coins < sk.price ? ' locked' : '');
+      b.setAttribute('role', 'radio'); b.setAttribute('aria-label', sk.name);
+      b.setAttribute('aria-checked', store.equipped[kind] === sk.id ? 'true' : 'false');
+      b.appendChild(kind === 'place' ? makePlacePreview(sk) : makePreview(kind, sk));
+      const n = document.createElement('span'); n.textContent = sk.name; b.appendChild(n);
+      const p = document.createElement('span'); p.className = 'pr';
+      p.textContent = owned ? 'مملوك' : sk.price === 0 ? 'مجاني' : toAr(sk.price) + ' عملة';
+      b.appendChild(p);
+      b.addEventListener('click', () => {
+        if (owned) { store.equipped[kind] = sk.id; }
+        else if (store.coins >= sk.price) {
+          store.coins -= sk.price; store.owned[kind].push(sk.id); store.equipped[kind] = sk.id;
+        } else return;
+        saveStore(); renderStore();
+      });
+      storeGrid.appendChild(b);
+    }
+    storeTabs.forEach(t => t.setAttribute('aria-checked', t.dataset.tab === storeTab ? 'true' : 'false'));
+  }
+  storeTabs.forEach(t => t.addEventListener('click', () => { storeTab = t.dataset.tab; renderStore(); }));
+
+  // ---- sound (effects only)
+  let actx = null;
+  function audio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} return actx; }
+  function tone(freq, dur, type = 'sine', vol = 0.1, slide = 0) {
+    if (!sfxOn || !audio()) return;
+    const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(freq * slide, t + dur);
+    g.gain.setValueAtTime(vol * sfxVol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur);
+  }
+  function plop(gold) {
+    tone(gold ? 760 : 520, 0.12, 'triangle', 0.1, 1.4);
+    if (gold) setTimeout(() => tone(1040, 0.14, 'triangle', 0.07, 1.2), 70);
+  }
+
+  // ---- flow
+  const LV = () => store.prog[level];
+  function setLevelTag() { $('lvlTag').textContent = 'المستوى ' + toAr(LV().lvl); }
+  // XP: every caught ball adds 1 XP; the bar cap = difficulty base × current level (easy 100, medium 300, hard 500, pro 1000)
+  function xpCap() { return BASE_XP[level] * LV().lvl; }
+  function addXP(n) {
+    const p = LV(); p.xp += n;
+    while (p.xp >= xpCap()) { p.xp -= xpCap(); p.lvl++; }
+    saveStore(); setLevelTag();
+  }
+  function drawXPBall() {
+    const c = $('xpBall'), g = c.getContext('2d');
+    c.width = 96 * dpr; c.height = 96 * dpr;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, 96, 96);
+    paintBall(g, 48, 48, 40, 0, ballSkin());
+  }
+  function renderXP() {
+    const cap = xpCap();
+    $('xpLvl').textContent = 'المستوى ' + toAr(LV().lvl);
+    $('xpFill').style.width = (LV().xp / cap * 100) + '%';
+    $('xpCur').textContent = toAr(Math.floor(LV().xp)) + ' XP';
+    $('xpCap').textContent = toAr(cap);
+    drawXPBall();
+  }
+  function openXP() { $('pname').blur(); $('xpName').value = $('pname').value; renderXP(); $('xpSheet').hidden = false; }
+  $('lvlTag').addEventListener('click', openXP);
+  $('pname').addEventListener('click', openXP);
+  $('xpClose').addEventListener('click', () => { $('xpSheet').hidden = true; });
+  $('xpSheet').addEventListener('click', e => { if (e.target === $('xpSheet')) $('xpSheet').hidden = true; });
+  $('xpName').addEventListener('input', e => { $('pname').value = e.target.value; $('pname').dispatchEvent(new Event('input')); });
+  setLevelTag();
+  function start() {
+    balls = []; pops = []; score = 0; elapsed = 0; spawnT = 0.6; missed = null; flash = 0;
+    sizeBox();
+    caught = 0; setLevelTag(); store.rew.c.games++; store.rew.c[level]++; saveStore(); $('scoreNum').textContent = '٠'; $('coinNum').textContent = '٠'; $('score').hidden = false;
+    $('menu').hidden = $('pauseScreen').hidden = $('helpSheet').hidden = $('bestSheet').hidden = $('storeSheet').hidden = true;
+    $('pauseBtn').hidden = false;
+    state = 'play'; tone(520, 0.15, 'triangle', 0.08, 1.5);
+  }
+  function gameOver(b) {
+    saveStore();
+    state = 'over'; missed = { x: b.x, y: H - 30 }; flash = 1; buzz([60, 40, 90]);
+    $('pauseBtn').hidden = true;
+    const isBest = score > best[level];
+    if (isBest) { best[level] = score; try { localStorage.setItem('ballCatchBest_' + level, score); } catch (e) {} }
+    showBests();
+    saveStore();
+    $('lastScore').textContent = toAr(score);
+    $('recordNote').hidden = !(isBest && score > 0);
+    tone(330, 0.6, 'sawtooth', 0.06, 0.4);
+    setTimeout(() => {
+      $('score').hidden = true;
+      $('result').hidden = false;
+      $('menuCol').classList.add('over');
+      $('playIcon').setAttribute('hidden', ''); $('replayIcon').removeAttribute('hidden');
+      $('startBtn').setAttribute('aria-label', 'إعادة');
+      $('menu').hidden = false; $('startBtn').focus();
+    }, 700);
+  }
+  function pause(on) {
+    if (state !== 'play' && state !== 'paused') return;
+    state = on ? 'paused' : 'play';
+    $('pauseScreen').hidden = !on;
+  }
+  $('startBtn').addEventListener('click', start);
+  const goHome = () => {
+    $('pauseScreen').hidden = true; $('pauseBtn').hidden = true; $('score').hidden = true;
+    $('menu').hidden = false;
+    $('menuCol').classList.remove('over');
+    $('result').hidden = true;
+    $('replayIcon').setAttribute('hidden', ''); $('playIcon').removeAttribute('hidden');
+    $('startBtn').setAttribute('aria-label', 'ابدأ');
+    missed = null; balls = []; pops = []; state = 'menu';
+    box.x = box.tx = W / 2;
+    $('startBtn').focus();
+  };
+  $('homeBtn').addEventListener('click', goHome);
+  $('pauseHome').addEventListener('click', goHome);
+  $('resumeBtn').addEventListener('click', () => pause(false));
+  $('pauseBtn').addEventListener('click', () => pause(true));
+  // while a game is running, every button is locked except the pause button
+  document.addEventListener('click', e => {
+    if (state !== 'play' || e.target.closest('#pauseBtn')) return;
+    if (e.target.closest('button')) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  $('helpBtn').addEventListener('click', () => { $('menu').hidden = true; $('helpSheet').hidden = false; });
+  $('bestBtn').addEventListener('click', () => { $('menu').hidden = true; $('bestSheet').hidden = false; });
+  $('storeBasketBtn').addEventListener('click', () => openStore('bin'));
+  $('storeBallBtn').addEventListener('click', () => openStore('ball'));
+  for (const id of ['helpSheet', 'bestSheet', 'storeSheet', 'settingsSheet', 'soundSheet', 'rewardSheet']) {
+    $(id).addEventListener('click', e => {
+      if (e.target === $(id) || e.target.hasAttribute('data-close')) { $(id).hidden = true; if (id === 'soundSheet') $('settingsSheet').hidden = false; else $('menu').hidden = false; }
+    });
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
+
+  // ---- input
+  const keys = {};
+  const setX = e => { const r = canvas.getBoundingClientRect(); box.tx = (e.clientX - r.left) / S - EX; };
+  addEventListener('pointermove', setX);
+  canvas.addEventListener('pointerdown', setX);
+  addEventListener('keydown', e => {
+    if (e.target && e.target.tagName === 'INPUT') return;
+    const k = e.key.toLowerCase();
+    if (['arrowleft', 'arrowright', 'a', 'd'].includes(k)) { keys[k] = true; e.preventDefault(); }
+    if (e.key === 'Escape') { $('helpSheet').hidden = $('bestSheet').hidden = $('storeSheet').hidden = true; $('menu').hidden = false; pause(state === 'play'); }
+  });
+  addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+  // ---- spawn
+  function fallSpeed() { const L = P(); return Math.min(L.base + elapsed * L.ramp, L.cap); }
+  function spawn() {
+    if (level === 'pro') { balls.push({ pro: true, gold: Math.random() < 0.1, x: W + R + 10, y: 80 + Math.random() * 200, vx: -(330 + Math.random() * 50), vy: 0, bounces: 0, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 4 }); return; }
+    balls.push({
+      gold: Math.random() < 0.1,
+      x: R + 14 + Math.random() * (W - 2 * R - 28),
+      y: -R,
+      vy: fallSpeed() * (0.9 + Math.random() * 0.2),
+      rot: Math.random() * 6, vr: (Math.random() - 0.5) * 4
+    });
+  }
+
+  // ---- update
+  let recentCatch = [];
+  function mouthY() { return box.y - 30 * (box.w / 120); }
+  function update(dt) {
+    elapsed += dt;
+    const L = P();
+    const kdir = (keys['arrowright'] || keys['d'] ? 1 : 0) - (keys['arrowleft'] || keys['a'] ? 1 : 0);
+    if (kdir) box.tx = box.x + kdir * 140;
+    box.tx = Math.min(Math.max(box.tx, box.w / 2), W - box.w / 2);
+    box.x += (box.tx - box.x) * Math.min(1, dt * 16);
+
+    spawnT -= dt;
+    if (spawnT <= 0) { spawn(); spawnT = Math.max(L.gapMin, L.gapMax - elapsed * L.gapDecay) * (0.85 + Math.random() * 0.3); }
+
+    const mouth = mouthY();
+    for (let i = balls.length - 1; i >= 0; i--) {
+      const b = balls[i];
+      if (b.pro) {
+        b.vy = Math.min(200, b.vy + 120 * dt); b.x += b.vx * dt;
+        // zigzag: the ball bounces off the left and right sides as it falls
+        if (b.x < R && b.vx < 0) { b.x = R; b.vx = Math.abs(b.vx) * 0.97; plop(false); }
+        else if (b.x > W - R && b.vx > 0) { b.x = W - R; b.vx = -Math.abs(b.vx) * 0.97; plop(false); }
+      }
+      b.y += b.vy * dt; b.rot += b.vr * dt;
+      const inMouth = b.y + R >= mouth && b.y - R <= mouth + 22 && Math.abs(b.x - box.x) < box.w * 0.46 + R * 0.3;
+      if (inMouth) {
+        balls.splice(i, 1);
+        const v = b.gold ? 3 : 1;
+        score += v; caught++; addXP((level === 'pro' ? 0.5 : 1) * (b.gold ? 3 : 1)); if (caught % 3 === 0) { store.coins++; saveStore(); } $('scoreNum').textContent = toAr(score); setLevelTag(); $('coinNum').textContent = toAr(Math.floor(caught / 3));
+        const rw = store.rew.c;
+        rw.catches++; if (b.gold) rw.golds++;
+        recentCatch = recentCatch.filter(t => elapsed - t < 0.4); recentCatch.push(elapsed);
+        const rc = recentCatch.length;
+        if (rc >= 2 && elapsed - recentCatch[rc - 2] < 0.25) rw.pairs++;
+        if (rc >= 3 && elapsed - recentCatch[rc - 3] < 0.4) rw.triples++;
+        if (score > rw.best) rw.best = score;
+        if (level === 'pro' && score > rw.proBest) rw.proBest = score;
+        squish = 1; buzz(b.gold ? [18, 30, 18] : 12);
+        pops.push({ x: b.x, y: mouth, t: 0, text: '+' + toAr(v), gold: b.gold });
+        plop(b.gold);
+      } else if (b.pro && b.x < -R * 2) {
+        balls.splice(i, 1);
+      } else if (b.pro ? (b.vy > 0 && b.y + R >= H - 20) : b.y - R > H - 20) {
+        // any ball touching the ground ends the game (pro balls touch the ground line with their bottom edge)
+        balls.splice(i, 1); gameOver(b); return;
+      }
+    }
+    for (let i = pops.length - 1; i >= 0; i--) { pops[i].t += dt; if (pops[i].t > 0.9) pops.splice(i, 1); }
+    squish = Math.max(0, squish - dt * 6);
+  }
+
+  // ---- drawing
+  function drawLight(x, y, s, poleTo) {
+    ctx.save();
+    // full round glow; only the window edge cuts it, so there is no straight line in the sky
+    const hr = s * 6;
+    const halo = ctx.createRadialGradient(x, y, 0, x, y, hr);
+    halo.addColorStop(0, 'rgba(255,248,220,.35)'); halo.addColorStop(1, 'rgba(255,248,220,0)');
+    ctx.fillStyle = '#0e1730'; ctx.fillRect(x - 2, y, 4, poleTo - y);
+    ctx.fillStyle = '#1b2547'; ctx.fillRect(x - s, y - s * 0.5, s * 2, s);
+    ctx.fillStyle = `rgb(${mixC(154, 255)},${mixC(165, 251)},${mixC(184, 232)})`;
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {
+      ctx.beginPath(); ctx.arc(x - s * 0.75 + i * s * 0.5, y - s * 0.22 + j * s * 0.45, s * 0.17, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  // day/night blend for the main field: 1 = day, 0 = night; the sun sets, spins, then night comes
+  let dayMix = null, dayClock = null, moonT = 0, litAmt = 0;
+  const mixC = (a, b) => Math.round(a + (b - a) * litAmt);
+  function drawSun(x, y, rot, a) {
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y);
+    // wide bright halo, then a tighter warm glow close to the disc: it looks lit from within
+    const halo = ctx.createRadialGradient(0, 0, 14, 0, 0, 120);
+    halo.addColorStop(0, 'rgba(255,250,215,0.85)'); halo.addColorStop(0.2, 'rgba(255,246,190,0.45)');
+    halo.addColorStop(0.55, 'rgba(255,240,170,0.15)'); halo.addColorStop(1, 'rgba(255,240,170,0)');
+    ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(0, 0, 120, 0, Math.PI * 2); ctx.fill();
+    const warm = ctx.createRadialGradient(0, 0, 18, 0, 0, 34);
+    warm.addColorStop(0, 'rgba(255,252,220,0.9)'); warm.addColorStop(1, 'rgba(255,252,220,0)');
+    ctx.fillStyle = warm; ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.fill();
+    // bright disc: hot white centre, warm edge
+    const disc = ctx.createRadialGradient(-3, -3, 1, 0, 0, 22);
+    disc.addColorStop(0, '#ffffff'); disc.addColorStop(0.5, '#fffbe0'); disc.addColorStop(0.9, '#ffe27a'); disc.addColorStop(1, '#ffd24a');
+    ctx.fillStyle = disc; ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  function drawMoon(x, y, a) {
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y);
+    const g = ctx.createRadialGradient(0, 0, 10, 0, 0, 48);
+    g.addColorStop(0, 'rgba(230,240,255,0.35)'); g.addColorStop(1, 'rgba(230,240,255,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 48, 0, Math.PI * 2); ctx.fill();
+    // a true crescent: the bite is cut out of the moon, so no dark disc shows in daylight
+    const disc = ctx.createRadialGradient(-4, -4, 2, 0, 0, 19);
+    disc.addColorStop(0, '#ffffff'); disc.addColorStop(1, '#dfe7f5');
+    ctx.fillStyle = disc;
+    ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.clip();
+    ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.arc(8, -5, 16, 0, Math.PI * 2, true); ctx.fill();
+    ctx.restore();
+  }
+  function drawField(t) {
+    if (dayMix === null) dayMix = isDay ? 1 : 0;
+    if (dayClock === null) dayClock = t;
+    const dt = Math.min(0.1, Math.max(0, t - dayClock)); dayClock = t;
+    const target = isDay ? 1 : 0;
+    dayMix += (target - dayMix) * Math.min(1, dt * 1.2);
+    if (Math.abs(target - dayMix) < 0.003) dayMix = target;
+    const day = dayMix > 0.5;
+    litAmt = Math.min(1, Math.max(0, 1 - dayMix));
+    // night sky fills the whole window above the pitch, so no plain band shows
+    const skyTop = H * 0.6;
+    const sky = ctx.createLinearGradient(0, -EY, 0, skyTop);
+    sky.addColorStop(0, day ? '#5fb4ec' : '#0b1430'); sky.addColorStop(1, day ? '#d8f1ff' : '#1b2c55');
+    ctx.fillStyle = sky; ctx.fillRect(-1200, -EY - 10, W + 2400, skyTop + EY + 10);
+    // sun and moon travel along curved arcs (quadratic bezier)
+    const bez = (a, c, b, t) => [0, 1].map(i => (1 - t) * (1 - t) * a[i] + 2 * (1 - t) * t * c[i] + t * t * b[i]);
+    if (dayMix > 0.02) {
+      // the sun swings down the right side of the sky and turns as it goes
+      const k = Math.min(1, 1 - dayMix);
+      const [sx, sy] = bez([W * 0.72, H * 0.2], [W * 1.02, H * 0.16], [W * 1.25, H * 0.72], k);
+      drawSun(sx, sy, k * Math.PI * 2, 1);
+    }
+    // at night the moon climbs up the left side (moonT 0 to 1); when the day comes it
+    // goes back down the same left side it came up (moonT 1 to 2), then it is gone until night
+    if (dayMix < 0.7) { if (moonT < 1) moonT = Math.min(1, moonT + dt * 0.3); }
+    else if (moonT > 0) { moonT += dt * 0.3; if (moonT >= 2) moonT = 0; }
+    if (moonT > 0) {
+      const [mx, my] = moonT <= 1
+        ? bez([-W * 0.08, H * 0.7], [W * 0.02, H * 0.2], [W * 0.42, H * 0.2], moonT)
+        : bez([W * 0.42, H * 0.2], [W * 0.02, H * 0.2], [-W * 0.08, H * 0.7], moonT - 1);
+      drawMoon(mx, my, Math.min(1, moonT * 3, (2 - moonT) * 3));
+    }
+    for (const s of stars) {
+      ctx.globalAlpha = day ? 0 : 0.35 + 0.35 * Math.sin(t * 1.3 + s.p);
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    const top = H * 0.6;
+    drawBackCity(top, dayMix, t);
+    drawCity(top);
+    const ls = Math.min(22, W * 0.045);
+    drawLight(W * 0.1, H * 0.14, ls, top);
+    drawLight(W * 0.9, H * 0.12, ls, top);
+
+    // grass: perspective mow stripes, getting taller toward the viewer
+    const bands = 9;
+    let y = top;
+    const total = H + EY - top;
+    const weights = Array.from({ length: bands }, (_, i) => 1 + i * 0.35);
+    const sum = weights.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < bands; i++) {
+      const h = total * weights[i] / sum;
+      ctx.fillStyle = i % 2 ? '#2f8a3e' : '#38994a';
+      ctx.fillRect(-1200, y, W + 2400, h + 1);
+      y += h;
+    }
+    const shade = ctx.createLinearGradient(0, top, 0, top + 80);
+    shade.addColorStop(0, 'rgba(5,10,25,.45)'); shade.addColorStop(1, 'rgba(5,10,25,0)');
+    ctx.fillStyle = shade; ctx.fillRect(-1200, top, W + 2400, 80);
+
+    // pitch markings
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
+    const lineTop = top + 14;
+    const farL = W * 0.12, farR = W * 0.88;
+    // touchlines run past the bottom of the window, so they never stop short
+    const yEnd = H + EY + 40, k = (yEnd - lineTop) / (H + 10 - lineTop);
+    const lx = farL + (-W * 0.15 - farL) * k, rx = farR + (W * 1.15 - farR) * k;
+    ctx.beginPath();
+    ctx.moveTo(lx, yEnd); ctx.lineTo(farL, lineTop); ctx.lineTo(farR, lineTop); ctx.lineTo(rx, yEnd);
+    ctx.stroke();
+    // far goal area
+    ctx.beginPath();
+    ctx.moveTo(W * 0.38, lineTop); ctx.lineTo(W * 0.37, lineTop + 10); ctx.lineTo(W * 0.63, lineTop + 10); ctx.lineTo(W * 0.62, lineTop);
+    ctx.stroke();
+    // far goal frame and net
+    const gx1 = W * 0.42, gx2 = W * 0.58, gh = 20;
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1;
+    for (let gx = gx1 + 6; gx < gx2; gx += 6) { ctx.beginPath(); ctx.moveTo(gx, lineTop - gh); ctx.lineTo(gx, lineTop); ctx.stroke(); }
+    for (let gy = lineTop - gh + 5; gy < lineTop; gy += 5) { ctx.beginPath(); ctx.moveTo(gx1, gy); ctx.lineTo(gx2, gy); ctx.stroke(); }
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(gx1, lineTop); ctx.lineTo(gx1, lineTop - gh); ctx.lineTo(gx2, lineTop - gh); ctx.lineTo(gx2, lineTop); ctx.stroke();
+    // halfway line with centre circle (near side, in perspective)
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2.5;
+    const midY = top + total * 0.45;
+    const hxL = farL + (lx - farL) * (midY - lineTop) / (yEnd - lineTop), hxR = farR + (rx - farR) * (midY - lineTop) / (yEnd - lineTop);
+    ctx.beginPath(); ctx.moveTo(hxL, midY); ctx.lineTo(hxR, midY); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(W / 2, midY, W * 0.2, total * 0.11, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(W / 2, midY, 4, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // ---- ball painting (used by the game and by the store previews)
+  function starPath(g, cx, cy, r1, r2, n) {
+    g.beginPath();
+    for (let i = 0; i < n * 2; i++) {
+      const rr2 = i % 2 ? r2 : r1, a = -Math.PI / 2 + i * Math.PI / n;
+      g.lineTo(cx + Math.cos(a) * rr2, cy + Math.sin(a) * rr2);
+    }
+    g.closePath();
+  }
+  function hexPath(g, cx, cy, r) {
+    g.beginPath();
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
+    g.closePath();
+  }
+  function paintBall(g, x, y, r, rot, skin, seamW = 1.4) {
+    g.save(); g.translate(x, y); g.rotate(rot);
+    const grad = g.createRadialGradient(-r * 0.35, -r * 0.4, 1, 0, 0, r * 1.1);
+    grad.addColorStop(0, skin.hi); grad.addColorStop(1, skin.fill);
+    g.fillStyle = grad; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+    g.save(); g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.clip();
+    if (skin.pat !== 'seams') {
+      g.save(); g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.clip();
+      g.fillStyle = skin.seam;
+      if (skin.pat === 'band') g.fillRect(-r, -r * 0.18, r * 2, r * 0.36);
+      else if (skin.pat === 'dots') {
+        for (const [dx, dy] of [[-0.4, -0.3], [0.35, -0.45], [0, 0.1], [-0.45, 0.45], [0.45, 0.35]]) {
+          g.beginPath(); g.arc(dx * r, dy * r, r * 0.2, 0, Math.PI * 2); g.fill();
+        }
+      } else if (skin.pat === 'star') { starPath(g, 0, 0, r * 0.5, r * 0.22, 5); g.fill(); }
+      else if (skin.pat === 'hex') { hexPath(g, 0, 0, r * 0.45); g.fill(); }
+      else if (skin.pat === 'half') { g.fillRect(-r, 0, r * 2, r); }
+      else if (skin.pat === 'rainbow') { ['#ff4d4d', '#ffa64d', '#ffe64d', '#4dff88', '#4dc3ff', '#8a6bff', '#ff6bd6'].forEach((c, i) => { g.fillStyle = c; g.fillRect(-r, -r + i * r * 2 / 7, r * 2, r * 2 / 7 + 0.5); }); }
+      else if (skin.pat === 'ring') { g.strokeStyle = skin.seam; g.lineWidth = r * 0.28; g.beginPath(); g.arc(0, 0, r * 0.55, 0, Math.PI * 2); g.stroke(); }
+      g.restore();
+    } else {
+      // classic stitched seams
+      g.strokeStyle = skin.seam; g.lineWidth = seamW;
+      for (const side of [-1, 1]) {
+        const cx0 = side * r * 1.35;
+        const a0 = side < 0 ? 0 : Math.PI;
+        g.beginPath(); g.arc(cx0, 0, r * 0.95, a0 - 0.95, a0 + 0.95); g.stroke();
+        for (let k = -3; k <= 3; k++) {
+          const a = a0 + k * 0.26;
+          const cx = cx0 + Math.cos(a) * r * 0.95, cy = Math.sin(a) * r * 0.95;
+          const nx = Math.cos(a), ny = Math.sin(a);
+          g.beginPath(); g.moveTo(cx - nx * 2.6 - ny * 1.4, cy - ny * 2.6 + nx * 1.4); g.lineTo(cx + nx * 2.6 - ny * 1.4, cy + ny * 2.6 + nx * 1.4); g.stroke();
+        }
+      }
+    }
+    g.restore();
+    g.restore();
+  }
+  function drawBall(b) {
+    paintBall(ctx, b.x, b.y, R, b.rot, b.gold ? GOLD_BALL : ballSkin());
+    ctx.fillStyle = 'rgba(0,0,0,.18)';
+    const sh = Math.max(0.05, Math.min(1, b.y / H));
+    ctx.beginPath(); ctx.ellipse(b.x, H - 22, R * sh, 3 * sh, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  function rr(x, y, w, h, r, g = ctx) {
+    g.beginPath();
+    g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+    g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
+    g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath();
+  }
+  // white bin (and its store variants): drawn at the origin, the caller sets the position and scale
+  function paintBin(g, skin, shadow) {
+    if (shadow) { g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(0, 36, 56, 7, 0, 0, Math.PI * 2); g.fill(); }
+    const GEO = {
+      bin:    { top: 56, bot: 46, y0: -20, y1: 30, q: 38, rim: [-60, -27, 120, 12, 6] },
+      bucket: { top: 50, bot: 36, y0: -20, y1: 34, q: 42, rim: [-54, -27, 108, 12, 6] },
+      tray:   { top: 62, bot: 56, y0: -14, y1: 22, q: 28, rim: [-66, -22, 132, 10, 5] },
+      tall:   { top: 52, bot: 42, y0: -20, y1: 46, q: 54, rim: [-56, -27, 112, 12, 6] },
+      wide:   { top: 66, bot: 60, y0: -18, y1: 18, q: 26, rim: [-72, -24, 144, 10, 5] },
+      cone:   { top: 40, bot: 60, y0: -22, y1: 36, q: 48, rim: [-46, -27, 92, 12, 6] }
+    };
+    const G = GEO[skin.shape] || GEO.bin;
+    const grad = g.createLinearGradient(0, G.y0, 0, G.y1 + 8);
+    grad.addColorStop(0, skin.body); grad.addColorStop(1, skin.body2);
+    if (skin.shape === 'bucket') {
+      g.strokeStyle = skin.body2; g.lineWidth = 4; g.beginPath(); g.arc(0, -20, 40, Math.PI * 1.08, Math.PI * 1.92); g.stroke();
+    }
+    g.fillStyle = grad;
+    g.beginPath(); g.moveTo(-G.top, G.y0); g.lineTo(G.top, G.y0); g.lineTo(G.bot, G.y1);
+    g.quadraticCurveTo(0, G.q, -G.bot, G.y1); g.closePath(); g.fill();
+    // patterns on the body
+    if (skin.pat === 'stripe') {
+      g.save(); g.beginPath(); g.moveTo(-G.top, G.y0); g.lineTo(G.top, G.y0); g.lineTo(G.bot, G.y1); g.quadraticCurveTo(0, G.q, -G.bot, G.y1); g.closePath(); g.clip();
+      g.fillStyle = skin.stripe; g.fillRect(-100, G.y0 + 22, 200, 4); g.restore();
+    }
+    if (skin.pat === 'inner') {
+      const k = 9;
+      g.strokeStyle = skin.stripe; g.lineWidth = 2; g.beginPath();
+      g.moveTo(-(G.top - k), G.y0 + k); g.lineTo(G.top - k, G.y0 + k);
+      g.lineTo(G.bot - k, G.y1 - k); g.lineTo(-(G.bot - k), G.y1 - k); g.closePath(); g.stroke();
+    }
+    if (skin.pat === 'dots') {
+      g.fillStyle = skin.stripe;
+      for (let x = -24; x <= 24; x += 16) for (const y of [G.y0 + 14, G.y0 + 26]) { g.beginPath(); g.arc(x, y, 2.4, 0, Math.PI * 2); g.fill(); }
+    }
+    g.fillStyle = skin.rim; rr(...G.rim, g); g.fill();
+    g.strokeStyle = 'rgba(140,152,172,.55)'; g.lineWidth = 1; rr(...G.rim, g); g.stroke();
+  }
+  let miniBinC = null, miniBallC = null;
+  function liveSkin(sk) {
+    if (!sk.rainbow) return sk;
+    const h = (performance.now() / 12) % 360;
+    return Object.assign({}, sk, { body: `hsl(${h},90%,62%)`, body2: `hsl(${(h + 60) % 360},90%,50%)`, rim: `hsl(${(h + 30) % 360},90%,85%)`, stripe: `hsl(${(h + 180) % 360},90%,45%)` });
+  }
+  function drawMini() {
+    if (!miniBinC) {
+      miniBinC = document.createElement('canvas'); miniBallC = document.createElement('canvas');
+      for (const [id, c, sz] of [['storeBasketBtn', miniBinC, 34], ['storeBallBtn', miniBallC, 34]]) {
+        const b = $(id); b.textContent = ''; c.width = sz * Math.max(dpr, 2); c.height = sz * Math.max(dpr, 2);
+        c.style.width = sz + 'px'; c.style.height = sz + 'px'; b.appendChild(c);
+      }
+    }
+    const g1 = miniBinC.getContext('2d');
+    const Q = Math.max(dpr, 2);
+    g1.setTransform(Q, 0, 0, Q, 0, 0); g1.clearRect(0, 0, 34, 34);
+    g1.save(); g1.translate(17, 17.3); g1.scale(0.22, 0.22); paintBin(g1, liveSkin(binSkin()), false); g1.restore();
+    const g2 = miniBallC.getContext('2d');
+    g2.setTransform(Q, 0, 0, Q, 0, 0); g2.clearRect(0, 0, 34, 34);
+    paintBall(g2, 17, 17, 8.5, 0, ballSkin(), 0.6);
+  }
+  function drawCardBall() {
+    const cv = $('cardBall');
+    if (!cv) return;
+    if (cv.width !== Math.round(40 * dpr)) { cv.width = Math.round(40 * dpr); cv.height = Math.round(40 * dpr); }
+    const g = cv.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, 40, 40);
+    const sk = ballSkin();
+    paintBall(g, 20, 20, 18, -0.5, sk.seam.toLowerCase() === sk.fill.toLowerCase() ? Object.assign({}, sk, { seam: '#ffffff' }) : sk);
+  }
+  // ---- day / night, and the places behind the game
+  let isDay = false;
+  try { isDay = localStorage.getItem('ballCatchDay') === '1'; } catch (e) {}
+  function applyDay() { document.body.classList.toggle('day', isDay); }
+  applyDay();
+  function drawScene(t) {
+    const p = store.equipped.place;
+    if (p === 'street') return drawStreet(t);
+    const d = PLACES.find(x => x.id === p);
+    if (!d || d.id === 'field') return drawField(t);
+    if (d.kind === 'room') drawRoom(d); else drawOutdoor(t, d);
+  }
+  function drawOutdoor(t, d) {
+    const top = H * 0.55;
+    const sk = isDay ? d.sky : ['#0b1430', '#1b2c55'];
+    const sky = ctx.createLinearGradient(0, -EY, 0, top);
+    sky.addColorStop(0, sk[0]); sky.addColorStop(1, sk[1]);
+    ctx.fillStyle = sky; ctx.fillRect(-1200, -EY - 10, W + 2400, top + EY + 10);
+    if (!isDay) { ctx.fillStyle = '#ffffff'; for (const st of stars) { ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2); ctx.fill(); } ctx.globalAlpha = 1; }
+    ctx.fillStyle = d.ground; ctx.fillRect(-1200, top, W + 2400, H + 2 * EY);
+    ctx.fillStyle = d.ground2;
+    for (let y = top + 10; y < H + EY; y += 24) ctx.fillRect(-1200, y, W + 2400, 12);
+    if (d.deco === 'trees') {
+      for (let x = -1200, i = 0; x < W + 1200; x += 70, i++) {
+        const hh = 30 + (i % 3) * 8;
+        ctx.fillStyle = '#6b4a2b'; ctx.fillRect(x + 28, top - hh * 0.4, 5, hh * 0.4);
+        ctx.fillStyle = d.id === 'snow' ? '#ffffff' : isDay ? '#2f8a3e' : '#1b4a2a';
+        ctx.beginPath(); ctx.arc(x + 30, top - hh * 0.5, hh * 0.55, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (d.deco === 'water') {
+      ctx.fillStyle = isDay ? '#3fb6e8' : '#1d4f7a'; ctx.fillRect(-1200, top - 10, W + 2400, 26);
+      ctx.fillStyle = 'rgba(255,255,255,.5)'; for (let x = -1200; x < W + 1200; x += 40) ctx.fillRect(x, top - 4, 16, 2);
+    } else if (d.deco === 'dunes') {
+      ctx.fillStyle = isDay ? '#d69a55' : '#4a3520';
+      for (let x = -1200; x < W + 1200; x += 160) { ctx.beginPath(); ctx.moveTo(x, top); ctx.quadraticCurveTo(x + 80, top - 60, x + 160, top); ctx.fill(); }
+    }
+  }
+  function drawRoom(d) {
+    const top = H * 0.62;
+    ctx.fillStyle = d.wall; ctx.fillRect(-1200, -EY - 10, W + 2400, top + EY + 10);
+    ctx.fillStyle = d.floor; ctx.fillRect(-1200, top, W + 2400, H + 2 * EY);
+    ctx.fillStyle = 'rgba(0,0,0,.1)'; for (let y = top; y < H + EY; y += 26) ctx.fillRect(-1200, y, W + 2400, 2);
+    if (d.deco === 'window') {
+      const wx = W * 0.28, wy = H * 0.12, ww = W * 0.44, wh = H * 0.24;
+      ctx.fillStyle = '#6b4a2b'; ctx.fillRect(wx - 8, wy - 8, ww + 16, wh + 16);
+      ctx.fillStyle = isDay ? '#9fdcff' : '#1b2c55'; ctx.fillRect(wx, wy, ww, wh);
+      ctx.fillStyle = '#6b4a2b'; ctx.fillRect(wx + ww / 2 - 2, wy, 4, wh); ctx.fillRect(wx, wy + wh / 2 - 2, ww, 4);
+    } else if (d.deco === 'board') {
+      ctx.fillStyle = '#2f5d3a'; ctx.fillRect(W * 0.2, H * 0.1, W * 0.6, H * 0.2);
+      ctx.strokeStyle = '#b98a55'; ctx.lineWidth = 6; ctx.strokeRect(W * 0.2, H * 0.1, W * 0.6, H * 0.2);
+    } else if (d.deco === 'court') {
+      const x0 = W * 0.08, y0 = top + 16, bw = W * 0.84, bh = (H - top) * 0.7;
+      ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2.5; ctx.strokeRect(x0, y0, bw, bh);
+      ctx.beginPath(); ctx.moveTo(x0, y0 + bh / 2); ctx.lineTo(x0 + bw, y0 + bh / 2); ctx.stroke();
+    } else if (d.deco === 'counter') {
+      ctx.fillStyle = '#8a5a33'; ctx.fillRect(0, top - 30, W, 24);
+      ctx.fillStyle = '#c9a06b'; for (let x = 20; x < W; x += 60) ctx.fillRect(x, top - 48, 30, 18);
+    } else if (d.deco === 'shelves') {
+      const cols = ['#ff6fa8', '#f0b52a', '#3d7bd9', '#3aa676'];
+      for (let y = H * 0.1; y < top - 20; y += 50) {
+        ctx.fillStyle = '#8a6a4a'; ctx.fillRect(W * 0.1, y, W * 0.8, 6);
+        for (let x = W * 0.12, k = 0; x < W * 0.88; x += 26, k++) { ctx.fillStyle = cols[k % 4]; ctx.fillRect(x, y - 16, 14, 16); }
+      }
+    }
+  }
+  function drawStreet(t) {
+    const top = H * 0.5;
+    const sky = ctx.createLinearGradient(0, -EY, 0, top);
+    sky.addColorStop(0, isDay ? '#5fb4ec' : '#0b1430'); sky.addColorStop(1, isDay ? '#d8f1ff' : '#1b2c55');
+    ctx.fillStyle = sky; ctx.fillRect(-1200, -EY - 10, W + 2400, top + EY + 10);
+    // back row: taller buildings and towers behind the front row
+    const bcols = ['#222a48', '#262e52', '#1e2643'];
+    for (let x = -1200, i = 0; x < W + 1200; x += 70, i++) {
+      if (i % 5 === 2) { // tower with a top cap, antenna and a blinking light
+        const tw = 34, th2 = 360 + Math.abs(Math.sin(i * 2.3)) * 120, tx = x + 8;
+        ctx.fillStyle = bcols[i % 3]; ctx.fillRect(tx, top - th2, tw, th2);
+        ctx.fillStyle = '#1a2038'; ctx.fillRect(tx - 4, top - th2 - 6, tw + 8, 8);
+        ctx.fillRect(tx + tw / 2 - 1.5, top - th2 - 30, 3, 24);
+        ctx.fillStyle = '#ff6b6b'; ctx.beginPath(); ctx.arc(tx + tw / 2, top - th2 - 32, 2.5, 0, Math.PI * 2); ctx.fill();
+        for (let r = 0; r < Math.floor(th2 / 22); r++) { ctx.fillStyle = !isDay && (r + i) % 3 === 0 ? '#ffd877' : '#2a3358'; ctx.fillRect(tx + 9, top - th2 + 14 + r * 22, 16, 9); }
+      } else {
+        const bh = 300 + Math.abs(Math.sin(i * 1.3)) * 170;
+        ctx.fillStyle = bcols[i % 3]; ctx.fillRect(x, top - bh, 66, bh);
+        ctx.fillStyle = '#1a2038'; ctx.fillRect(x - 2, top - bh - 4, 70, 4);
+        for (let r = 0; r < Math.floor((bh - 14) / 22); r++) for (let c = 0; c < 2; c++) { ctx.fillStyle = !isDay && (c + r + i) % 3 === 0 ? '#ffd877' : '#2a3358'; ctx.fillRect(x + 10 + c * 26, top - bh + 12 + r * 22, 12, 9); }
+      }
+    }
+    const cols = ['#2b3557', '#30395e', '#263050'];
+    for (let x = -1200, i = 0; x < W + 1200; x += 96, i++) {
+      const hh = 200 + Math.abs(Math.sin(i * 1.7)) * 130;
+      ctx.fillStyle = cols[i % 3]; ctx.fillRect(x, top - hh, 90, hh);
+      ctx.fillStyle = '#1d2442'; ctx.fillRect(x - 3, top - hh - 5, 96, 5);
+      const rows = Math.floor((hh - 16) / 20);
+      for (let r = 0; r < rows; r++) for (let c = 0; c < 3; c++) {
+        ctx.fillStyle = !isDay && (c + r + i) % 2 ? '#ffd877' : '#1b2440';
+        ctx.fillRect(x + 10 + c * 26, top - hh + 10 + r * 20, 12, 10);
+      }
+    }
+    ctx.fillStyle = '#8a90a0'; ctx.fillRect(-1200, top, W + 2400, 14);
+    ctx.fillStyle = '#3a3f52'; ctx.fillRect(-1200, top + 14, W + 2400, H + 2 * EY);
+    ctx.fillStyle = 'rgba(255,255,255,.55)';
+    for (let x = -1200; x < W + 1200; x += 40) ctx.fillRect(x, top + 14 + (H - top) * 0.45, 22, 3);
+    for (const c of cars) drawCar(c, c.lane ? top + 36 : top + 62);
+  }
+  function drawHome() {
+    const top = H * 0.62;
+    ctx.fillStyle = '#e9d3b0'; ctx.fillRect(-1200, -EY - 10, W + 2400, top + EY + 10);
+    const wx = W * 0.28, wy = H * 0.12, ww = W * 0.44, wh = H * 0.24;
+    ctx.fillStyle = '#6b4a2b'; ctx.fillRect(wx - 8, wy - 8, ww + 16, wh + 16);
+    ctx.fillStyle = isDay ? '#9fdcff' : '#1b2c55'; ctx.fillRect(wx, wy, ww, wh);
+    ctx.fillStyle = '#6b4a2b'; ctx.fillRect(wx + ww / 2 - 2, wy, 4, wh); ctx.fillRect(wx, wy + wh / 2 - 2, ww, 4);
+    ctx.fillStyle = '#9a6b3f'; ctx.fillRect(-1200, top, W + 2400, H + 2 * EY);
+    ctx.fillStyle = 'rgba(0,0,0,.1)';
+    for (let y = top; y < H + EY; y += 26) ctx.fillRect(-1200, y, W + 2400, 2);
+    ctx.fillStyle = '#b8473a';
+    ctx.beginPath(); ctx.ellipse(W / 2, top + (H - top) * 0.45, W * 0.38, (H - top) * 0.18, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  function drawGym() {
+    const top = H * 0.45;
+    ctx.fillStyle = '#2b2f3c'; ctx.fillRect(-1200, -EY - 10, W + 2400, top + EY + 10);
+    for (let x = 20; x < W; x += 80) { ctx.fillStyle = '#f0b52a'; ctx.fillRect(x, top * 0.3, 40, 26); }
+    ctx.fillStyle = '#c58b4c'; ctx.fillRect(-1200, top, W + 2400, H + 2 * EY);
+    const x0 = W * 0.08, y0 = top + 16, bw = W * 0.84, bh = (H - top) * 0.7;
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2.5;
+    ctx.strokeRect(x0, y0, bw, bh);
+    ctx.beginPath(); ctx.moveTo(x0, y0 + bh / 2); ctx.lineTo(x0 + bw, y0 + bh / 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(W / 2, y0 + bh / 2, W * 0.12, 0, Math.PI * 2); ctx.stroke();
+  }
+  function makePlacePreview(sk) {
+    const cw = 84, ch = 66;
+    const c = document.createElement('canvas');
+    c.width = cw * dpr; c.height = ch * dpr; c.style.width = cw + 'px'; c.style.height = ch + 'px';
+    const g = c.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (sk.id === 'street') {
+      g.fillStyle = '#1b2c55'; g.fillRect(0, 0, cw, ch);
+      g.fillStyle = '#2b3557'; g.fillRect(4, 8, 30, 26); g.fillRect(44, 4, 36, 30);
+      g.fillStyle = '#8a90a0'; g.fillRect(0, 38, cw, 6);
+      g.fillStyle = '#3a3f52'; g.fillRect(0, 44, cw, ch);
+      g.fillStyle = 'rgba(255,255,255,.6)'; g.fillRect(8, 56, 16, 2); g.fillRect(40, 56, 16, 2);
+    } else if (sk.id === 'field') {
+      g.fillStyle = '#38994a'; g.fillRect(0, 0, cw, ch);
+      g.strokeStyle = '#ffffff'; g.lineWidth = 1.5; g.strokeRect(10, 10, 64, 46);
+      g.beginPath(); g.moveTo(10, 33); g.lineTo(74, 33); g.stroke();
+    } else if (sk.kind === 'out') {
+      g.fillStyle = sk.sky[0]; g.fillRect(0, 0, cw, 44);
+      g.fillStyle = sk.ground; g.fillRect(0, 44, cw, ch);
+      g.fillStyle = sk.ground2; g.fillRect(0, 54, cw, 3);
+    } else {
+      g.fillStyle = sk.wall; g.fillRect(0, 0, cw, 44);
+      g.fillStyle = sk.floor; g.fillRect(0, 44, cw, ch);
+      g.fillStyle = '#1b2c55'; g.fillRect(52, 8, 22, 18);
+    }
+    return c;
+  }
+  function drawBox() {
+    const s = box.w / 120;
+    ctx.save(); ctx.translate(box.x, box.y + squish * 3); ctx.scale(s * (1 + squish * 0.04), s * (1 - squish * 0.04));
+    paintBin(ctx, liveSkin(binSkin()), true);
+    ctx.restore();
+  }
+  function drawPops() {
+    ctx.textAlign = 'center'; ctx.font = '24px Lalezar, Tajawal, sans-serif';
+    for (const p of pops) {
+      ctx.globalAlpha = 1 - p.t / 0.9;
+      ctx.fillStyle = p.gold ? '#ffcf4a' : '#f7f4ea';
+      ctx.fillText(p.text, p.x, p.y - 26 - p.t * 50);
+    }
+    ctx.globalAlpha = 1;
+  }
+  function drawMiss() {
+    if (!missed) return;
+    ctx.save();
+    ctx.strokeStyle = '#ff6b6b'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(missed.x, missed.y, 22 + (1 - flash) * 10, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    if (flash > 0) { ctx.fillStyle = `rgba(255,80,80,${flash * 0.25})`; ctx.fillRect(0, 0, W, H); }
+  }
+
+  let last = performance.now(), clock = 0;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; clock += dt;
+    try {
+      if (state === 'play') update(dt);
+      if (flash > 0) flash = Math.max(0, flash - dt * 1.5);
+      ctx.clearRect(-EX, -EY, W + 2 * EX, H + 2 * EY);
+      updateCars(dt);
+      drawScene(clock);
+      for (const b of balls) drawBall(b);
+      drawBox();
+      drawPops();
+      drawMiss();
+      drawMini();
+      drawCardBall();
+    } catch (e) { console.error(e); }
+    requestAnimationFrame(frame);
+  }
+
+  // phones and tablets: show a note in landscape and pause a running game
+  const touchScreen = matchMedia('(pointer: coarse)');
+  function orient() {
+    const landscape = innerWidth > innerHeight && touchScreen.matches;
+    $('rotate').hidden = !landscape;
+    if (landscape && state === 'play') pause(true);
+  }
+  addEventListener('resize', orient);
+  addEventListener('resize', sizeCanvas);
+  resize();
+  orient();
+  box.x = box.tx = W / 2;
+  requestAnimationFrame(frame);
+})();
+</script>
